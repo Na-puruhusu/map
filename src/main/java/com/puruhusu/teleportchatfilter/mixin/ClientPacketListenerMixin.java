@@ -20,11 +20,15 @@ public abstract class ClientPacketListenerMixin {
         TeleportChatFilterState.trackIfXaeroTeleport(command);
     }
 
-    @Inject(method = "sendUnsignedCommand", at = @At("HEAD"))
+    @Inject(method = "sendUnsignedCommand", at = @At("RETURN"))
     private void teleportchatfilter$trackXaeroUnsignedCommand(
             final String command,
             final CallbackInfoReturnable<Boolean> cir
     ) {
-        TeleportChatFilterState.trackIfXaeroTeleport(command);
+        // MapTeleporter falls back to sendCommand when the unsigned send returns false.
+        // Tracking only successful unsigned sends avoids recording the same request twice.
+        if (Boolean.TRUE.equals(cir.getReturnValue())) {
+            TeleportChatFilterState.trackIfXaeroTeleport(command);
+        }
     }
 }

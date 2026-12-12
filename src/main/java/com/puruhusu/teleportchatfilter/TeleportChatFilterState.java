@@ -41,20 +41,8 @@ public final class TeleportChatFilterState {
         final long now = System.nanoTime();
         synchronized (LOCK) {
             purgeExpired(now);
-
-            // MapTeleporter may first try an unsigned command and immediately fall
-            // back to a signed command. Treat those two calls as one teleport.
-            final PendingTeleport previous = PENDING.peekLast();
-            if (previous != null
-                    && previous.command.equals(normalizedCommand)
-                    && now - previous.createdAtNanos < 250_000_000L) {
-                previous.expiresAtNanos = now + RESPONSE_WINDOW_NANOS;
-                return;
-            }
-
             PENDING.addLast(new PendingTeleport(
                     normalizedCommand,
-                    now,
                     now + RESPONSE_WINDOW_NANOS,
                     hideEcho,
                     hideSuccess
@@ -145,11 +133,10 @@ public final class TeleportChatFilterState {
             final int end = index + token.length();
             final boolean leftBoundary = index == 0
                     || Character.isWhitespace(text.charAt(index - 1))
-                    || text.charAt(index - 1) == ':';
+                    || ":/".indexOf(text.charAt(index - 1)) >= 0;
             final boolean rightBoundary = end == text.length()
                     || Character.isWhitespace(text.charAt(end))
-                    || text.charAt(end) == '.'
-                    || text.charAt(end) == ',';
+                    || ".,!?:;)]}".indexOf(text.charAt(end)) >= 0;
             if (leftBoundary && rightBoundary) {
                 return true;
             }
@@ -194,20 +181,17 @@ public final class TeleportChatFilterState {
 
     private static final class PendingTeleport {
         private final String command;
-        private final long createdAtNanos;
-        private long expiresAtNanos;
+        private final long expiresAtNanos;
         private boolean hideCommandEcho;
         private boolean hideSuccessMessage;
 
         private PendingTeleport(
                 final String command,
-                final long createdAtNanos,
                 final long expiresAtNanos,
                 final boolean hideCommandEcho,
                 final boolean hideSuccessMessage
         ) {
             this.command = command;
-            this.createdAtNanos = createdAtNanos;
             this.expiresAtNanos = expiresAtNanos;
             this.hideCommandEcho = hideCommandEcho;
             this.hideSuccessMessage = hideSuccessMessage;
