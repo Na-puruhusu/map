@@ -68,7 +68,7 @@ public final class GunRenderer {
                             .color(255, 255, 255, 255)
                             .uv(q[o + 3] * invW, q[o + 4] * invH)
                             .overlayCoords(OverlayTexture.NO_OVERLAY)
-                            .uvLightmap(boneLight)
+                            .uv2(boneLight)
                             .normal(nrm.x, nrm.y, nrm.z)
                             .endVertex();
                 }
