@@ -1,0 +1,43 @@
+{
+  "shot": {
+    "sounds": [
+      "ww2arms:shot"
+    ],
+    "subtitle": "subtitles.ww2arms.shot"
+  },
+  "bolt_open": {
+    "sounds": [
+      "ww2arms:bolt_open"
+    ]
+  },
+  "bolt_close": {
+    "sounds": [
+      "ww2arms:bolt_close"
+    ]
+  },
+  "clip_load": {
+    "sounds": [
+      "ww2arms:clip_load"
+    ]
+  },
+  "round_push": {
+    "sounds": [
+      "ww2arms:round_push"
+    ]
+  },
+  "dry_click": {
+    "sounds": [
+      "ww2arms:dry_click"
+    ]
+  },
+  "brass_drop": {
+    "sounds": [
+      "ww2arms:brass_drop"
+    ]
+  },
+  "draw": {
+    "sounds": [
+      "ww2arms:draw"
+    ]
+  }
+}

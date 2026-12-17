@@ -25,12 +25,12 @@ public final class GunDefs {
     );
 
     public static final List<GunDef> GUNS = List.of(
-            new GunDef("m1_garand", Nation.USA, "cartridge_762x63", 11.0f, 8, 90.0, 0.012),
-            new GunDef("kar98k", Nation.GERMANY, "cartridge_792x57", 14.0f, 24, 100.0, 0.006),
-            new GunDef("mosin_nagant", Nation.USSR, "cartridge_762x54r", 14.0f, 26, 100.0, 0.007),
-            new GunDef("lee_enfield", Nation.UK, "cartridge_303_british", 12.0f, 16, 95.0, 0.008),
-            new GunDef("type99_arisaka", Nation.JAPAN, "cartridge_77x58", 14.0f, 25, 100.0, 0.007),
-            new GunDef("carcano_m91", Nation.ITALY, "cartridge_65x52", 12.0f, 27, 95.0, 0.009),
-            new GunDef("mas36", Nation.FRANCE, "cartridge_75x54", 13.0f, 23, 95.0, 0.008)
+            new GunDef("m1_garand", Nation.USA, "cartridge_762x63", 11.0f, 8, 90.0, 0.012, 8, 50),
+            new GunDef("kar98k", Nation.GERMANY, "cartridge_792x57", 14.0f, 24, 100.0, 0.006, 5, 60),
+            new GunDef("mosin_nagant", Nation.USSR, "cartridge_762x54r", 14.0f, 26, 100.0, 0.007, 5, 64),
+            new GunDef("lee_enfield", Nation.UK, "cartridge_303_british", 12.0f, 16, 95.0, 0.008, 10, 70),
+            new GunDef("type99_arisaka", Nation.JAPAN, "cartridge_77x58", 14.0f, 25, 100.0, 0.007, 5, 60),
+            new GunDef("carcano_m91", Nation.ITALY, "cartridge_65x52", 12.0f, 27, 95.0, 0.009, 6, 62),
+            new GunDef("mas36", Nation.FRANCE, "cartridge_75x54", 13.0f, 23, 95.0, 0.008, 5, 60)
     );
 }

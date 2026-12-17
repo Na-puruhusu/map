@@ -1,0 +1,312 @@
+package com.napuruhusu.ww2arms.client;
+
+import com.napuruhusu.ww2arms.item.GunDef;
+import com.napuruhusu.ww2arms.item.GunItem;
+import com.napuruhusu.ww2arms.network.GunInputPacket;
+import com.napuruhusu.ww2arms.network.ModNetwork;
+import com.napuruhusu.ww2arms.registry.ModSounds;
+import net.minecraft.client.Minecraft;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+
+/**
+ * Client side state machine of the gun in the local player's main hand: which animation is
+ * playing, how far the player has zoomed in, view sway. Animations are predicted locally
+ * (so they start on the same frame as the click) while the server stays authoritative for
+ * ammo, hits and reload completion (the ammo count is read from the synced stack NBT).
+ */
+public final class ClientGunState {
+    public static final ClientGunState INSTANCE = new ClientGunState();
+
+    /** Camera kick per shot in degrees (pitch). */
+    private static final float RECOIL_HIP = 2.6F;
+    private static final float RECOIL_ADS = 1.5F;
+    /** Seconds the draw (take out) animation lasts, including the view blend. */
+    private static final float DRAW_SECONDS = 0.7F;
+    /** Time constant of the ADS/sprint blends, per second. */
+    private static final float BLEND_RATE = 13F;
+
+    private float fireStart = -100F;
+    private float reloadStart = -100F;
+    private float drawStart = -100F;
+    private float dryStart = -100F;
+    private float lastFireT = -1F;
+    private float lastReloadT = -1F;
+    private float lastDrawT = -1F;
+    private float lastDryT = -1F;
+
+    private float adsT;
+    private float sprintT;
+    private float lastNow = -1F;
+    private boolean adsHeld;
+
+    private Item lastItem;
+    private int lastSlot = -1;
+
+    private float swayPitch;
+    private float swayYaw;
+    private float lastYaw;
+    private float lastPitch;
+    private boolean haveLastRot;
+
+    private GunPose pose;
+    private GunModelData poseModel;
+
+    public float getAdsProgress() {
+        return adsT * (1F - sprintT);
+    }
+
+    private static float now(Minecraft mc, float partial) {
+        return (mc.level.getGameTime() + partial) / 20F;
+    }
+
+    /** Local reload prediction for HUD purposes (needs only the gun definition). */
+    public boolean isReloadingNow(Minecraft mc, GunDef def) {
+        return mc.level != null && now(mc, mc.getFrameTime()) - reloadStart < def.reloadTicks() / 20F;
+    }
+
+    // ------------------------------------------------------------------ input
+
+    /** Runs every client tick (20 Hz). */
+    public void clientTick(Minecraft mc) {
+        Player player = mc.player;
+        if (player == null || mc.level == null) {
+            return;
+        }
+        ItemStack held = player.getMainHandItem();
+        if (!(held.getItem() instanceof GunItem gun)) {
+            resetAll();
+            return;
+        }
+        float now = now(mc, 0F);
+        int slot = player.getInventory().selected;
+        if (held.getItem() != lastItem || slot != lastSlot) {
+            fireStart = reloadStart = dryStart = -100F;
+            drawStart = now;
+            lastDrawT = -1F;
+        }
+        lastItem = held.getItem();
+        lastSlot = slot;
+
+        GunDef def = gun.getDef();
+        boolean reloading = now - reloadStart < def.reloadTicks() / 20F;
+        // The server cancels a reload it did not accept (or after a slot switch).
+        if (reloading && now - reloadStart > 0.3F
+                && !GunItem.isReloading(held, mc.level.getGameTime())) {
+            reloadStart = -100F;
+            reloading = false;
+        }
+
+        boolean inGame = mc.screen == null && mc.isWindowActive();
+        adsHeld = inGame && mc.options.keyUse.isDown() && !reloading && !player.isSprinting();
+        while (GunKeys.RELOAD.consumeClick()) {
+            if (inGame) {
+                tryReload(mc, player, held, gun);
+            }
+        }
+    }
+
+    private void resetAll() {
+        adsHeld = false;
+        adsT = 0F;
+        sprintT = 0F;
+        lastItem = null;
+        lastSlot = -1;
+        lastNow = -1F;
+        haveLastRot = false;
+        fireStart = reloadStart = drawStart = dryStart = -100F;
+    }
+
+    private boolean busy(float now, GunDef def, ItemStack stack, Minecraft mc) {
+        return now - fireStart < def.cycleTicks() / 20F
+                || now - reloadStart < def.reloadTicks() / 20F
+                || now - drawStart < DRAW_SECONDS * 0.5F
+                || GunItem.isReloading(stack, mc.level.getGameTime());
+    }
+
+    /** Left click. */
+    public void tryFire(Minecraft mc, Player player, ItemStack stack, GunItem gun) {
+        if (mc.level == null || mc.screen != null) {
+            return;
+        }
+        float now = now(mc, mc.getFrameTime());
+        GunDef def = gun.getDef();
+        if (busy(now, def, stack, mc)) {
+            return;
+        }
+        if (GunItem.getAmmo(stack) <= 0) {
+            if (!tryReload(mc, player, stack, gun) && now - dryStart > 0.4F) {
+                dryStart = now;
+                lastDryT = -1F;
+            }
+            return;
+        }
+        fireStart = now;
+        lastFireT = -1F;
+        boolean ads = getAdsProgress() > 0.6F;
+        ModNetwork.CHANNEL.sendToServer(new GunInputPacket(GunInputPacket.Action.FIRE, ads));
+        float kick = ads ? RECOIL_ADS : RECOIL_HIP;
+        player.setXRot(player.getXRot() - kick);
+        player.setYRot(player.getYRot() + (player.getRandom().nextFloat() - 0.5F) * 0.8F);
+    }
+
+    /** @return true if a reload was started */
+    public boolean tryReload(Minecraft mc, Player player, ItemStack stack, GunItem gun) {
+        if (mc.level == null) {
+            return false;
+        }
+        float now = now(mc, mc.getFrameTime());
+        GunDef def = gun.getDef();
+        if (busy(now, def, stack, mc) || GunItem.getAmmo(stack) >= def.magazine()) {
+            return false;
+        }
+        if (!player.getAbilities().instabuild && !hasAmmo(player, gun)) {
+            return false;
+        }
+        reloadStart = now;
+        lastReloadT = -1F;
+        ModNetwork.CHANNEL.sendToServer(new GunInputPacket(GunInputPacket.Action.RELOAD, false));
+        return true;
+    }
+
+    private static boolean hasAmmo(Player player, GunItem gun) {
+        Inventory inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (inv.getItem(i).is(gun.getAmmoItem())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // ----------------------------------------------------------------- render
+
+    private static float smooth(float f) {
+        f = Mth.clamp(f, 0F, 1F);
+        return f * f * (3F - 2F * f);
+    }
+
+    private static void blend(GunModelData.View out, GunModelData.View a, GunModelData.View b, float f) {
+        for (int i = 0; i < 3; i++) {
+            out.pos[i] = Mth.lerp(f, a.pos[i], b.pos[i]);
+            out.rot[i] = Mth.lerp(f, a.rot[i], b.rot[i]);
+        }
+        out.scale = Mth.lerp(f, a.scale, b.scale);
+    }
+
+    private void playCues(Minecraft mc, Player player, GunAnimationData.Clip clip, float t, float last) {
+        for (GunAnimationData.Cue cue : clip.cues) {
+            if (cue.t > last && cue.t <= t) {
+                mc.level.playLocalSound(player.getX(), player.getEyeY(), player.getZ(),
+                        ModSounds.get(cue.sound), SoundSource.PLAYERS, 0.9F, 1.0F, false);
+            }
+        }
+    }
+
+    /**
+     * Builds the pose for the current frame and draws the gun in first person.
+     * The PoseStack is the one given by RenderHandEvent (camera space, 1 unit = 1 block).
+     */
+    public void renderFirstPerson(Minecraft mc, Player player, GunItem gun, GunAssets.Entry entry,
+                                  com.mojang.blaze3d.vertex.PoseStack ps,
+                                  net.minecraft.client.renderer.MultiBufferSource buffers,
+                                  int light, float partial) {
+        GunModelData model = entry.model;
+        GunAnimationData anim = entry.anim;
+        float now = now(mc, partial);
+        float dt = lastNow < 0F ? 0F : Mth.clamp(now - lastNow, 0F, 0.1F);
+        lastNow = now;
+
+        boolean reloading = now - reloadStart < anim.clip("reload").length;
+        float follow = 1F - (float) Math.exp(-dt * BLEND_RATE);
+        adsT += ((adsHeld ? 1F : 0F) - adsT) * follow;
+        float sprintTarget = player.isSprinting() && !reloading && now - fireStart > anim.clip("fire").length * 0.5F
+                ? 1F : 0F;
+        sprintT += (sprintTarget - sprintT) * follow;
+
+        // ---- pose: idle loop, then whichever one-shot clips are running
+        if (pose == null || poseModel != model) {
+            pose = new GunPose(model);
+            poseModel = model;
+        }
+        pose.reset();
+        anim.clip("idle").apply(pose, now);
+
+        GunAnimationData.Clip fire = anim.clip("fire");
+        GunAnimationData.Clip reload = anim.clip("reload");
+        GunAnimationData.Clip draw = anim.clip("draw");
+        GunAnimationData.Clip dry = anim.clip("dry");
+        float tFire = now - fireStart;
+        float tReload = now - reloadStart;
+        float tDraw = now - drawStart;
+        float tDry = now - dryStart;
+        if (tDraw >= 0F && tDraw < draw.length) {
+            draw.apply(pose, tDraw);
+            playCues(mc, player, draw, tDraw, lastDrawT);
+            lastDrawT = tDraw;
+        }
+        if (tDry >= 0F && tDry < dry.length) {
+            dry.apply(pose, tDry);
+            playCues(mc, player, dry, tDry, lastDryT);
+            lastDryT = tDry;
+        }
+        if (tFire >= 0F && tFire < fire.length) {
+            fire.apply(pose, tFire);
+            playCues(mc, player, fire, tFire, lastFireT);
+            lastFireT = tFire;
+        }
+        if (tReload >= 0F && tReload < reload.length) {
+            reload.apply(pose, tReload);
+            playCues(mc, player, reload, tReload, lastReloadT);
+            lastReloadT = tReload;
+        }
+
+        // ---- view: hip <-> ADS <-> sprint, plus the take-out motion
+        GunModelData.View hip = model.view("hip");
+        GunModelData.View ads = model.view("ads");
+        GunModelData.View sprint = model.view("sprint");
+        GunModelData.View drawView = model.view("draw");
+        GunModelData.View v = new GunModelData.View();
+        GunModelData.View tmp = new GunModelData.View();
+        blend(tmp, hip, ads, adsT);
+        blend(v, tmp, sprint, sprintT);
+        if (tDraw < DRAW_SECONDS) {
+            blend(tmp, drawView, v, smooth(tDraw / DRAW_SECONDS));
+            v = tmp;
+        }
+
+        // ---- view sway from mouse movement (damped spring)
+        float yaw = Mth.rotLerp(partial, player.yRotO, player.getYRot());
+        float pitch = Mth.lerp(partial, player.xRotO, player.getXRot());
+        if (haveLastRot) {
+            float dYaw = Mth.wrapDegrees(yaw - lastYaw);
+            float dPitch = pitch - lastPitch;
+            float keep = (float) Math.exp(-dt * 9F);
+            float gain = 0.35F * (1F - 0.7F * getAdsProgress());
+            swayYaw = Mth.clamp(swayYaw * keep + dYaw * gain, -5F, 5F);
+            swayPitch = Mth.clamp(swayPitch * keep + dPitch * gain, -5F, 5F);
+        }
+        lastYaw = yaw;
+        lastPitch = pitch;
+        haveLastRot = true;
+
+        ps.pushPose();
+        ps.translate(v.pos[0] * 0.001F, v.pos[1] * 0.001F, v.pos[2] * 0.001F);
+        ps.mulPose(new org.joml.Quaternionf().rotationZYX(
+                (float) Math.toRadians(v.rot[2]),
+                (float) Math.toRadians(v.rot[1] + swayYaw),
+                (float) Math.toRadians(v.rot[0] + swayPitch)));
+        float s = v.scale * 0.001F;
+        ps.scale(s, s, s);
+        GunRenderer.render(ps, buffers, light, model, pose, true);
+        ps.popPose();
+    }
+
+    public float zoomFactor() {
+        return Mth.lerp(getAdsProgress(), 1F, 0.8F);
+    }
+}

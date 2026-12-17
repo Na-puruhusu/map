@@ -19,8 +19,9 @@ jobs:
 
       - name: Check generated assets are up to date
         run: |
-          pip install pillow
+          pip install pillow numpy
           python3 tools/gen_placeholder_assets.py --check
+          python3 tools/gen_gun_models.py --check
 
       - name: Set up Gradle (with cache)
         uses: gradle/actions/setup-gradle@v4

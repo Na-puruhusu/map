@@ -49,6 +49,10 @@ def check(manifest, nations, ammo, guns):
     if not guns or not ammo:
         errors.append("no guns/ammo parsed from GunDefs.java")
 
+    gun_ids = {g[0] for g in guns}
+    for cm in manifest.get("custom_models", []):
+        if cm not in gun_ids:
+            errors.append(f"custom_models entry {cm} is not a gun in GunDefs.java")
     if set(nations) != set(manifest["nations"]):
         errors.append(f"nations differ: java={sorted(nations)} manifest={sorted(manifest['nations'])}")
 
@@ -143,7 +147,10 @@ def build_outputs(manifest, nations, ammo, guns):
     outputs = {}
 
     entries = [(a[0], a[1], "ammo") for a in ammo] + [(g[0], g[1], "gun") for g in guns]
+    custom = set(manifest.get("custom_models", []))  # drawn by gen_gun_models.py instead
     for item_id, constant, kind in entries:
+        if item_id in custom:
+            continue
         color = tuple(manifest["nations"][nation_id_of(constant, nation_text)]["color"])
         img = gun_texture(color) if kind == "gun" else ammo_texture(color)
         outputs[ASSETS / f"textures/item/{item_id}.png"] = ("png", img)

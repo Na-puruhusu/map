@@ -21,5 +21,10 @@
   "nation.ww2arms.italy": "イタリア",
   "nation.ww2arms.france": "フランス",
   "itemGroup.ww2arms.main": "WW2 Arms",
-  "tooltip.ww2arms.damage": "ダメージ: %s ハート"
+  "tooltip.ww2arms.damage": "ダメージ: %s ハート",
+  "tooltip.ww2arms.magazine": "装弾数: %s / %s",
+  "hud.ww2arms.reloading": "装填中",
+  "key.ww2arms.reload": "リロード",
+  "key.categories.ww2arms": "WW2 Arms",
+  "subtitles.ww2arms.shot": "銃声"
 }

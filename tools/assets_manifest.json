@@ -1,4 +1,5 @@
 {
+  "custom_models": ["kar98k"],
   "nations": {
     "usa":     {"en": "United States", "ja": "アメリカ",   "color": [85, 107, 47]},
     "germany": {"en": "Germany",       "ja": "ドイツ",     "color": [120, 120, 130]},
@@ -26,6 +27,11 @@
   },
   "ui": {
     "itemGroup.ww2arms.main":  {"en": "WW2 Arms",              "ja": "WW2 Arms"},
-    "tooltip.ww2arms.damage":  {"en": "Damage: %s hearts",     "ja": "ダメージ: %s ハート"}
+    "tooltip.ww2arms.damage":  {"en": "Damage: %s hearts",     "ja": "ダメージ: %s ハート"},
+    "tooltip.ww2arms.magazine": {"en": "Magazine: %s / %s",     "ja": "装弾数: %s / %s"},
+    "hud.ww2arms.reloading":   {"en": "Reloading",             "ja": "装填中"},
+    "key.ww2arms.reload":      {"en": "Reload",                "ja": "リロード"},
+    "key.categories.ww2arms":  {"en": "WW2 Arms",              "ja": "WW2 Arms"},
+    "subtitles.ww2arms.shot":  {"en": "Gunshot",               "ja": "銃声"}
   }
 }

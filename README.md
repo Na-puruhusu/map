@@ -10,12 +10,16 @@
 pushするとGitHub Actionsがビルドし、`ww2arms-jar` というartifactに `.jar` を保存します。
 ローカルでは `./gradlew build`(`./gradlew runClient` で起動確認)。
 
-## 仮素材の生成
+## 素材の生成
 
 ```
-pip install pillow
-python3 tools/gen_placeholder_assets.py
+pip install pillow numpy
+python3 tools/gen_placeholder_assets.py   # 2Dの仮アイコン・言語ファイル
+python3 tools/gen_gun_models.py           # 3D銃モデル・アニメ・プレビュー(docs/preview)
+python3 tools/gen_sounds.py               # 効果音(ffmpegが必要)
 ```
+
+操作: 左クリック=発射 / 右クリック長押し=照準 / R=リロード
 
 武器のidは `src/main/java/com/napuruhusu/ww2arms/item/GunDefs.java`、表示名は
 `tools/assets_manifest.json` で管理します。両者が食い違うとスクリプトは停止します。
