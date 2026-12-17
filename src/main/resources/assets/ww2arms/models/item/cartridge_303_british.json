@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "ww2arms:item/cartridge_303_british"
+  }
+}

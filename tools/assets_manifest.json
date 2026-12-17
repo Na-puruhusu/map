@@ -1,0 +1,31 @@
+{
+  "nations": {
+    "usa":     {"en": "United States", "ja": "アメリカ",   "color": [85, 107, 47]},
+    "germany": {"en": "Germany",       "ja": "ドイツ",     "color": [120, 120, 130]},
+    "ussr":    {"en": "Soviet Union",  "ja": "ソ連",       "color": [165, 50, 40]},
+    "uk":      {"en": "United Kingdom","ja": "イギリス",   "color": [170, 150, 90]},
+    "japan":   {"en": "Japan",         "ja": "日本",       "color": [200, 70, 60]},
+    "italy":   {"en": "Italy",         "ja": "イタリア",   "color": [70, 130, 80]},
+    "france":  {"en": "France",        "ja": "フランス",   "color": [60, 90, 160]}
+  },
+  "items": {
+    "m1_garand":             {"en": "M1 Garand",                  "ja": "M1ガーランド"},
+    "kar98k":                {"en": "Karabiner 98k",              "ja": "Kar98k"},
+    "mosin_nagant":          {"en": "Mosin-Nagant M1891/30",      "ja": "モシン・ナガン M1891/30"},
+    "lee_enfield":           {"en": "Lee-Enfield No.4 Mk I",      "ja": "リー・エンフィールド No.4 Mk I"},
+    "type99_arisaka":        {"en": "Type 99 Arisaka",            "ja": "九九式小銃"},
+    "carcano_m91":           {"en": "Carcano M91/38",             "ja": "カルカノ M91/38"},
+    "mas36":                 {"en": "MAS-36",                     "ja": "MAS-36"},
+    "cartridge_762x63":      {"en": ".30-06 Springfield Cartridge", "ja": ".30-06 スプリングフィールド弾"},
+    "cartridge_792x57":      {"en": "7.92x57mm Mauser Cartridge", "ja": "7.92x57mm モーゼル弾"},
+    "cartridge_762x54r":     {"en": "7.62x54mmR Cartridge",       "ja": "7.62x54mmR 弾"},
+    "cartridge_303_british": {"en": ".303 British Cartridge",     "ja": ".303 ブリティッシュ弾"},
+    "cartridge_77x58":       {"en": "7.7x58mm Arisaka Cartridge", "ja": "7.7x58mm 有坂弾"},
+    "cartridge_65x52":       {"en": "6.5x52mm Carcano Cartridge", "ja": "6.5x52mm カルカノ弾"},
+    "cartridge_75x54":       {"en": "7.5x54mm French Cartridge",  "ja": "7.5x54mm フランス弾"}
+  },
+  "ui": {
+    "itemGroup.ww2arms.main":  {"en": "WW2 Arms",              "ja": "WW2 Arms"},
+    "tooltip.ww2arms.damage":  {"en": "Damage: %s hearts",     "ja": "ダメージ: %s ハート"}
+  }
+}

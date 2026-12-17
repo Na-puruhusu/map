@@ -23,3 +23,10 @@ run
 
 # Files from Forge MDK
 forge*changelog.txt
+
+# Python
+__pycache__
+*.pyc
+
+# Forge data run folder
+run-data
