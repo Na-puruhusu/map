@@ -408,6 +408,23 @@ def export_model(model, tex_size):
 
 
 # --------------------------------------------------------------------- animation
+class Clip:
+    def __init__(self, length, loop=False):
+        self.length = length
+        self.loop = loop
+        self.bones = {}
+
+    def key(self, bone, channel, t, value, ease="smooth"):
+        self.bones.setdefault(bone, {}).setdefault(channel, []).append(
+            [round(t, 4), [round(float(c), 3) for c in value], ease])
+
+    def finish(self):
+        for ch in self.bones.values():
+            for keys in ch.values():
+                keys.sort(key=lambda k: k[0])
+        return {"length": self.length, "loop": self.loop, "bones": self.bones}
+
+
 def _ease(kind, f):
     if kind == "linear":
         return f

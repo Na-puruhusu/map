@@ -33,4 +33,14 @@ public final class GunDefs {
             new GunDef("carcano_m91", Nation.ITALY, "cartridge_65x52", 12.0f, 27, 95.0, 0.009, 6, 62),
             new GunDef("mas36", Nation.FRANCE, "cartridge_75x54", 13.0f, 23, 95.0, 0.008, 5, 60)
     );
+
+    /** Index of a gun in {@link #GUNS}, used on the wire instead of the string id. */
+    public static int indexOf(String id) {
+        for (int i = 0; i < GUNS.size(); i++) {
+            if (GUNS.get(i).id().equals(id)) {
+                return i;
+            }
+        }
+        throw new IllegalArgumentException("unknown gun " + id);
+    }
 }

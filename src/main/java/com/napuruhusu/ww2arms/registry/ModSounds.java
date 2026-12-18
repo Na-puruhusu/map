@@ -24,8 +24,12 @@ public final class ModSounds {
     private static final Map<String, RegistryObject<SoundEvent>> BY_NAME = new LinkedHashMap<>();
 
     static {
-        for (String name : new String[]{"shot", "bolt_open", "bolt_close", "clip_load",
-                "round_push", "dry_click", "brass_drop", "draw"}) {
+        for (String name : new String[]{
+                "shot_rifle", "shot_rifle_mid", "shot_rifle_far",
+                "shot_garand", "shot_garand_mid", "shot_garand_far",
+                "bullet_crack", "bullet_whiz", "impact_ricochet", "tail_small", "tail_large", "tinnitus",
+                "bolt_open", "bolt_close", "clip_load", "round_push", "dry_click", "brass_drop", "draw",
+                "garand_ping", "garand_bolt", "garand_clip_in", "garand_release"}) {
             BY_NAME.put(name, SOUNDS.register(name, () ->
                     SoundEvent.createVariableRangeEvent(new ResourceLocation(Ww2Arms.MODID, name))));
         }

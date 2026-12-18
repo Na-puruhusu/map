@@ -10,7 +10,7 @@ public final class ModNetwork {
     }
 
     /** Bump this whenever a packet's format changes. */
-    public static final String PROTOCOL_VERSION = "1";
+    public static final String PROTOCOL_VERSION = "2";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.ChannelBuilder
             .named(new ResourceLocation(Ww2Arms.MODID, "main"))
@@ -23,5 +23,7 @@ public final class ModNetwork {
         int id = 0;
         CHANNEL.registerMessage(id++, GunInputPacket.class, GunInputPacket::encode,
                 GunInputPacket::decode, GunInputPacket::handle);
+        CHANNEL.registerMessage(id++, GunShotPacket.class, GunShotPacket::encode,
+                GunShotPacket::decode, GunShotPacket::handle);
     }
 }

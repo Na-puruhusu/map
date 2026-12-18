@@ -5,7 +5,7 @@ The barrel bore axis is the Z axis through the origin.
 """
 import numpy as np
 
-from gunlib import Model, add_box, add_loft, add_tube
+from gunlib import Clip, Model, add_box, add_loft, add_tube
 
 TEXTURE = "textures/gun/kar98k.png"
 
@@ -141,12 +141,13 @@ def build():
                 grain=(0, 1, 0))
     add_box(m, hand_r_grip, (-19, -22, 96), (21, -6, 108), "glove", grain=(1, 0, 0),
             rot=(0, 0, 0))                                                            # thumb
-    # fist around the bolt knob (used for bolt work and handling the clip)
-    add_box(m, hand_r_fist, (36, -66, 40), (86, -16, 78), "glove")
+    # fist: authored AT THE WRIST like the grip hand. The animation moves the arm by
+    # (target - wrist), so the fist ends up around whatever it is sent to (knob, clip).
+    add_box(m, hand_r_fist, (-24, -69, 110), (26, -19, 148), "glove")
     for k in range(4):
-        z0 = 40 + k * 9.5
-        add_box(m, hand_r_fist, (30, -72, z0), (36, -20, z0 + 8.5), "glove", grain=(0, 1, 0))
-    add_box(m, hand_r_fist, (40, -20, 36), (82, -8, 62), "glove")
+        z0 = 110 + k * 9.5
+        add_box(m, hand_r_fist, (-30, -75, z0), (-24, -23, z0 + 8.5), "glove", grain=(0, 1, 0))
+    add_box(m, hand_r_fist, (-20, -23, 106), (22, -11, 132), "glove")
     # ------------------------------------------------------------- left arm
     add_tube(m, arm_l, (-18, -52, -228), (-150, -176, 150), 32, 40, 12, "sleeve")
     add_tube(m, arm_l, (-18, -50, -240), (-26, -56, -214), 35, 35, 12, "cuff")
@@ -169,23 +170,6 @@ def build():
 
 
 # ---------------------------------------------------------------- animation
-class Clip:
-    def __init__(self, length, loop=False):
-        self.length = length
-        self.loop = loop
-        self.bones = {}
-
-    def key(self, bone, channel, t, value, ease="smooth"):
-        self.bones.setdefault(bone, {}).setdefault(channel, []).append(
-            [round(t, 4), [round(float(c), 3) for c in value], ease])
-
-    def finish(self):
-        for ch in self.bones.values():
-            for keys in ch.values():
-                keys.sort(key=lambda k: k[0])
-        return {"length": self.length, "loop": self.loop, "bones": self.bones}
-
-
 def _on(c, bone, t_on, t_off=None):
     """Make a bone visible from t_on (to t_off); invisible otherwise."""
     c.key(bone, "scale", 0.0, (0, 0, 0), "step")
@@ -270,7 +254,7 @@ def build_animations():
     L = RELOAD_TICKS / 20.0
     c = Clip(L)
     hk = KNOB - WRIST                                       # right hand on the bolt knob
-    hold = np.array([60.0, -91.0, 46.0])                    # clip position minus arm offset
+    hold = np.array([1.0, -96.0, 71.0])                     # clip position minus arm offset (fist centre at the wrist)
     pouch_clip = np.array([175.0, -150.0, 230.0])           # clip position at the ammo pouch
     hover_clip = np.array([0.0, 62.0, 0.0])                 # above the charger guide
     strip_clip = np.array([110.0, 120.0, 0.0])              # clip pulled away after loading

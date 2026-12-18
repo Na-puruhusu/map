@@ -49,3 +49,24 @@
   サーバー側の判定は `GunItem`(NBTに弾数・リロード終了時刻)。クライアントの操作は `GunInputPacket` で送信。
 - 操作: 左クリック=発射、右クリック長押し=ADS、R=リロード(キー設定で変更可)。
 - 新しい銃を3D化する手順: `tools/<gun>_def.py` を作る → `gen_gun_models.py` の `GUNS` と `assets_manifest.json` の `custom_models` に追加。
+
+## 三本柱: 武器 + 視点の動き + 音響
+
+このmodは「武器」「カメラ演出(Camera Overhaul風)」「音響」を売りにする。
+
+### 視点の動き (`client/CameraEffects.java`, `ClientConfig.java`)
+- 射撃キック・近弾(スーッと通過)時のフリンチをバネ(ピッチ/ヨー/ロール)で表現
+- 着地ディップ、横移動のリーン、ADS中の呼吸スウェイ(しゃがみで半減)、ADS中の移動減速、射撃時のFOVパルス
+- 近弾による圧迫ビネット(`textures/gui/vignette.png`)
+- 設定: `config/ww2arms-client.toml`(強度0〜2、動き軽減、各効果のON/OFF)
+
+### 音響 (`client/BallisticAudio.java`, `AcousticEnvironment.java`, `audio/GunSounds.java`)
+- サーバーが射撃を半径512ブロックに`GunShotPacket`で放送。クライアントが距離/343 m/s 遅れて発砲音、
+  弾道の最接近点で距離/850 m/s 遅れて衝撃波(crack)・風切り(whiz)を再生
+- 距離帯で音色を切替(近<35 / 中<120 / 遠)。レイキャストで屋内/屋外を判定し残響(tail)を付加
+- 至近弾で耳鳴り、着弾パーティクルと跳弾音
+- 音は `tools/gen_sounds.py` による合成(仮素材。実際の録音に差し替え予定)
+
+### 武器
+- Kar98k / M1ガーランド(8発エンブロッククリップ、最後の1発で「ピン」+ボルト開放)が自作3Dモデル+アニメ付き。他5挺は仮の2D。
+- 未検証: ゲーム内での見た目・向き・音・カメラのリーン方向(開発環境でゲームを起動できないため)

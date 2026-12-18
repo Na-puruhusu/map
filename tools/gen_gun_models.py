@@ -29,6 +29,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import gunlib  # noqa: E402
+import garand_def  # noqa: E402
 import kar98k_def  # noqa: E402
 
 ROOT = HERE.parent
@@ -36,7 +37,7 @@ ASSETS = ROOT / "src/main/resources/assets/ww2arms"
 GUNDEFS = ROOT / "src/main/java/com/napuruhusu/ww2arms/item/GunDefs.java"
 PREVIEW = ROOT / "docs/preview"
 
-GUNS = {"kar98k": kar98k_def}
+GUNS = {"kar98k": kar98k_def, "m1_garand": garand_def}
 
 MANIFEST = HERE / "assets_manifest.json"
 

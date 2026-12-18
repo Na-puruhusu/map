@@ -1,9 +1,68 @@
 {
-  "shot": {
+  "shot_rifle": {
     "sounds": [
-      "ww2arms:shot"
+      "ww2arms:shot_rifle"
     ],
     "subtitle": "subtitles.ww2arms.shot"
+  },
+  "shot_rifle_mid": {
+    "sounds": [
+      "ww2arms:shot_rifle_mid"
+    ]
+  },
+  "shot_rifle_far": {
+    "sounds": [
+      "ww2arms:shot_rifle_far"
+    ]
+  },
+  "shot_garand": {
+    "sounds": [
+      "ww2arms:shot_garand"
+    ],
+    "subtitle": "subtitles.ww2arms.shot"
+  },
+  "shot_garand_mid": {
+    "sounds": [
+      "ww2arms:shot_garand_mid"
+    ]
+  },
+  "shot_garand_far": {
+    "sounds": [
+      "ww2arms:shot_garand_far"
+    ]
+  },
+  "bullet_crack": {
+    "sounds": [
+      "ww2arms:bullet_crack"
+    ]
+  },
+  "bullet_whiz": {
+    "sounds": [
+      "ww2arms:bullet_whiz_1",
+      "ww2arms:bullet_whiz_2"
+    ],
+    "subtitle": "subtitles.ww2arms.whiz"
+  },
+  "impact_ricochet": {
+    "sounds": [
+      "ww2arms:impact_ricochet_1",
+      "ww2arms:impact_ricochet_2"
+    ]
+  },
+  "tail_small": {
+    "sounds": [
+      "ww2arms:tail_small"
+    ]
+  },
+  "tail_large": {
+    "sounds": [
+      "ww2arms:tail_large"
+    ]
+  },
+  "tinnitus": {
+    "sounds": [
+      "ww2arms:tinnitus"
+    ]
   },
   "bolt_open": {
     "sounds": [
@@ -38,6 +97,26 @@
   "draw": {
     "sounds": [
       "ww2arms:draw"
+    ]
+  },
+  "garand_ping": {
+    "sounds": [
+      "ww2arms:garand_ping"
+    ]
+  },
+  "garand_bolt": {
+    "sounds": [
+      "ww2arms:garand_bolt"
+    ]
+  },
+  "garand_clip_in": {
+    "sounds": [
+      "ww2arms:garand_clip_in"
+    ]
+  },
+  "garand_release": {
+    "sounds": [
+      "ww2arms:garand_release"
     ]
   }
 }

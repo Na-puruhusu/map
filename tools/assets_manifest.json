@@ -1,5 +1,5 @@
 {
-  "custom_models": ["kar98k"],
+  "custom_models": ["kar98k", "m1_garand"],
   "nations": {
     "usa":     {"en": "United States", "ja": "アメリカ",   "color": [85, 107, 47]},
     "germany": {"en": "Germany",       "ja": "ドイツ",     "color": [120, 120, 130]},
@@ -32,6 +32,7 @@
     "hud.ww2arms.reloading":   {"en": "Reloading",             "ja": "装填中"},
     "key.ww2arms.reload":      {"en": "Reload",                "ja": "リロード"},
     "key.categories.ww2arms":  {"en": "WW2 Arms",              "ja": "WW2 Arms"},
-    "subtitles.ww2arms.shot":  {"en": "Gunshot",               "ja": "銃声"}
+    "subtitles.ww2arms.shot":  {"en": "Gunshot",               "ja": "銃声"},
+    "subtitles.ww2arms.whiz":  {"en": "Bullet whizzes past",   "ja": "弾がかすめる"}
   }
 }

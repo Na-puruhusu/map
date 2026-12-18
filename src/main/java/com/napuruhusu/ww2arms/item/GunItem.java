@@ -2,14 +2,14 @@ package com.napuruhusu.ww2arms.item;
 
 import com.napuruhusu.ww2arms.Ww2Arms;
 import com.napuruhusu.ww2arms.client.GunClientExtensions;
-import com.napuruhusu.ww2arms.registry.ModSounds;
+import com.napuruhusu.ww2arms.network.GunShotPacket;
+import com.napuruhusu.ww2arms.network.ModNetwork;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
@@ -28,6 +28,7 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.extensions.common.IClientItemExtensions;
+import net.minecraftforge.network.PacketDistributor;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -52,6 +53,8 @@ public class GunItem extends Item {
 
     /** Spread multiplier while aiming down the sights. */
     private static final double ADS_SPREAD_FACTOR = 0.15D;
+    /** Players within this many blocks of a shot get the shot packet (and may hear it). */
+    private static final double SHOT_BROADCAST_RADIUS = 512.0D;
 
     private final GunDef def;
     private final Supplier<Item> ammo;
@@ -134,16 +137,30 @@ public class GunItem extends Item {
         AABB searchBox = player.getBoundingBox().expandTowards(limit.subtract(start)).inflate(1.0D);
         EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(level, player, start, limit,
                 searchBox, e -> !e.isSpectator() && e.isPickable());
+
+        byte hitType = 0;
+        double length = def.range();
+        if (blockHit.getType() != HitResult.Type.MISS) {
+            hitType = 1;
+            length = start.distanceTo(blockHit.getLocation());
+        }
         if (entityHit != null) {
+            hitType = 2;
+            length = start.distanceTo(entityHit.getLocation());
             Entity target = entityHit.getEntity();
             target.hurt(level.damageSources().playerAttack(player), def.damage());
         }
 
-        level.playSound(null, player.getX(), player.getY(), player.getZ(),
-                ModSounds.get("shot"), SoundSource.PLAYERS, 4.0F, 0.95F + random.nextFloat() * 0.1F);
+        // Everyone nearby hears and sees the shot; the shooter's own client already played it.
+        Vec3 muzzle = start.add(dir.scale(0.9D)).subtract(0.0D, 0.12D, 0.0D);
+        GunShotPacket packet = new GunShotPacket(player.getId(), GunDefs.indexOf(def.id()),
+                muzzle.x, muzzle.y, muzzle.z, (float) dir.x, (float) dir.y, (float) dir.z,
+                (float) length, hitType);
+        ModNetwork.CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(
+                muzzle.x, muzzle.y, muzzle.z, SHOT_BROADCAST_RADIUS, level.dimension())), packet);
+
         if (level instanceof ServerLevel serverLevel) {
-            Vec3 muzzle = start.add(dir.scale(1.2D));
-            serverLevel.sendParticles(ParticleTypes.SMOKE, muzzle.x, muzzle.y - 0.1D, muzzle.z,
+            serverLevel.sendParticles(ParticleTypes.SMOKE, muzzle.x, muzzle.y, muzzle.z,
                     4, 0.03D, 0.03D, 0.03D, 0.01D);
         }
     }

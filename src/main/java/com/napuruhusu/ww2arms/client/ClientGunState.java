@@ -110,6 +110,8 @@ public final class ClientGunState {
         }
     }
 
+    private boolean fireLast;
+
     private void resetAll() {
         adsHeld = false;
         adsT = 0F;
@@ -147,9 +149,12 @@ public final class ClientGunState {
         }
         fireStart = now;
         lastFireT = -1F;
+        fireLast = GunItem.getAmmo(stack) == 1;
         boolean ads = getAdsProgress() > 0.6F;
         ModNetwork.CHANNEL.sendToServer(new GunInputPacket(GunInputPacket.Action.FIRE, ads));
         float kick = ads ? RECOIL_ADS : RECOIL_HIP;
+        CameraEffects.INSTANCE.onShot(kick / RECOIL_HIP * 1.15F, ads);
+        BallisticAudio.playOwnShot(mc, player, gun.getDef().id());
         player.setXRot(player.getXRot() - kick);
         player.setYRot(player.getYRot() + (player.getRandom().nextFloat() - 0.5F) * 0.8F);
     }
@@ -236,7 +241,7 @@ public final class ClientGunState {
         pose.reset();
         anim.clip("idle").apply(pose, now);
 
-        GunAnimationData.Clip fire = anim.clip("fire");
+        GunAnimationData.Clip fire = fireLast && anim.has("fire_last") ? anim.clip("fire_last") : anim.clip("fire");
         GunAnimationData.Clip reload = anim.clip("reload");
         GunAnimationData.Clip draw = anim.clip("draw");
         GunAnimationData.Clip dry = anim.clip("dry");
@@ -244,6 +249,9 @@ public final class ClientGunState {
         float tReload = now - reloadStart;
         float tDraw = now - drawStart;
         float tDry = now - dryStart;
+        if (anim.has("empty") && GunItem.getAmmo(player.getMainHandItem()) <= 0 && tReload > reload.length + 0.1F) {
+            anim.clip("empty").apply(pose, 0F);   // bolt locked open on an empty rifle
+        }
         if (tDraw >= 0F && tDraw < draw.length) {
             draw.apply(pose, tDraw);
             playCues(mc, player, draw, tDraw, lastDrawT);

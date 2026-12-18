@@ -81,6 +81,10 @@ public final class GunAnimationData {
 
     private final Map<String, Clip> clips = new HashMap<>();
 
+    public boolean has(String name) {
+        return clips.containsKey(name);
+    }
+
     public Clip clip(String name) {
         Clip c = clips.get(name);
         if (c == null) {
