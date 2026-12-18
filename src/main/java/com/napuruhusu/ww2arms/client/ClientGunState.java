@@ -1,5 +1,6 @@
 package com.napuruhusu.ww2arms.client;
 
+import com.napuruhusu.ww2arms.ClientConfig;
 import com.napuruhusu.ww2arms.item.GunDef;
 import com.napuruhusu.ww2arms.item.GunItem;
 import com.napuruhusu.ww2arms.network.GunInputPacket;
