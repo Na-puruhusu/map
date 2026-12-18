@@ -20,6 +20,12 @@ public final class ClientConfig {
     public static final ForgeConfigSpec.DoubleValue STRAFE_LEAN;
     public static final ForgeConfigSpec.DoubleValue LANDING_DIP;
     public static final ForgeConfigSpec.DoubleValue BREATHING_SWAY;
+    public static final ForgeConfigSpec.DoubleValue HEAD_BOB;
+    public static final ForgeConfigSpec.DoubleValue FORWARD_LEAN;
+    public static final ForgeConfigSpec.DoubleValue TURN_LEAN;
+    public static final ForgeConfigSpec.DoubleValue JUMP_SWAY;
+    public static final ForgeConfigSpec.DoubleValue HURT_SHAKE;
+    public static final ForgeConfigSpec.DoubleValue IDLE_SWAY;
     public static final ForgeConfigSpec.BooleanValue SLOW_WHILE_AIMING;
     public static final ForgeConfigSpec.BooleanValue SUPPRESSION_VIGNETTE;
 
@@ -46,6 +52,19 @@ public final class ClientConfig {
                 .defineInRange("landingDip", 1.0D, 0.0D, 3.0D);
         BREATHING_SWAY = b.comment("Slow aim sway while aiming down the sights; crouch halves it.")
                 .defineInRange("breathingSway", 1.0D, 0.0D, 3.0D);
+        HEAD_BOB = b.comment("Head bob while walking/sprinting (nod, sway and roll per step). Works with or without a gun. "
+                        + "If vanilla 'View Bobbing' is also on, half of this is used.")
+                .defineInRange("headBob", 1.0D, 0.0D, 3.0D);
+        FORWARD_LEAN = b.comment("Camera pitches forward a little when moving forward (and back when moving backward).")
+                .defineInRange("forwardLean", 1.0D, 0.0D, 3.0D);
+        TURN_LEAN = b.comment("Camera rolls into fast mouse turns. Negative values tilt the other way.")
+                .defineInRange("turnLean", 1.0D, -3.0D, 3.0D);
+        JUMP_SWAY = b.comment("Camera kick on take-off, crouch and air pitch while jumping/falling.")
+                .defineInRange("jumpSway", 1.0D, 0.0D, 3.0D);
+        HURT_SHAKE = b.comment("Directional camera flinch when you take damage.")
+                .defineInRange("hurtShake", 1.0D, 0.0D, 3.0D);
+        IDLE_SWAY = b.comment("Very slow breathing sway while standing still.")
+                .defineInRange("idleSway", 1.0D, 0.0D, 3.0D);
         SLOW_WHILE_AIMING = b.comment("Move slower while aiming down the sights.")
                 .define("slowWhileAiming", true);
         SUPPRESSION_VIGNETTE = b.comment("Darken the screen edges when bullets pass close by.")

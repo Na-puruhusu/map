@@ -34,6 +34,17 @@ public final class CameraEffects {
     private boolean wasOnGround = true;
     private double lastAirVy;
 
+    // locomotion layer state
+    private float moveAmt;
+    private float sprintLean;
+    private float fwdLean;
+    private float turnRoll;
+    private float airPitch;
+    private float lastViewYaw;
+    private boolean haveYaw;
+    private boolean lastCrouch;
+    private int lastHurt;
+
     // ------------------------------------------------------------------ triggers
 
     /** A shot fired by the local player. {@code strength} is gun specific, around 1. */
@@ -90,6 +101,22 @@ public final class CameraEffects {
             float s = ClientConfig.motionScale() * ClientConfig.LANDING_DIP.get().floatValue();
             kick(dip * s, 0F, 0F);
         }
+        float jump = ClientConfig.motionScale() * ClientConfig.JUMP_SWAY.get().floatValue();
+        if (jump > 0F) {
+            if (wasOnGround && !onGround && delta.y > 0.2D && !p.getAbilities().flying) {
+                kick(-0.8F * jump, 0F, 0F);                       // take-off: look up a touch
+            }
+            if (p.isCrouching() != lastCrouch) {
+                kick((p.isCrouching() ? 0.9F : -0.6F) * jump, 0F, 0F);   // drop / rise
+            }
+        }
+        lastCrouch = p.isCrouching();
+        float hurt = ClientConfig.motionScale() * ClientConfig.HURT_SHAKE.get().floatValue();
+        if (hurt > 0F && p.hurtTime > 0 && lastHurt == 0) {
+            RandomHolder r = RandomHolder.INSTANCE;
+            kick(1.1F * hurt, r.signed() * 1.2F * hurt, (r.signed() >= 0F ? 1F : -1F) * (2.2F + r.signed()) * hurt);
+        }
+        lastHurt = p.hurtTime;
         wasOnGround = onGround;
     }
 
@@ -101,6 +128,9 @@ public final class CameraEffects {
         suppression = 0F;
         lastNanos = -1L;
         wasOnGround = true;
+        moveAmt = sprintLean = fwdLean = turnRoll = airPitch = 0F;
+        haveYaw = false;
+        lastHurt = 0;
     }
 
     // ------------------------------------------------------------------ per frame
@@ -140,6 +170,44 @@ public final class CameraEffects {
         float pitch = pos[0];
         float yaw = pos[1];
         float roll = pos[2] + lean;
+
+        // ---- locomotion layer (Camera Overhaul style): works with or without a gun
+        float follow = 1F - (float) Math.exp(-dt * 8F);
+        boolean grounded = p.onGround() && !p.getAbilities().flying && !p.isInWater() && !p.isPassenger();
+        double hSpeed = Math.sqrt(v.x * v.x + v.z * v.z);
+        moveAmt += ((grounded ? (float) Mth.clamp(hSpeed / 0.2D, 0D, 1.7D) : 0F) - moveAmt) * follow;
+        sprintLean += ((p.isSprinting() ? 1F : 0F) - sprintLean) * follow * 0.6F;
+        float bob = ClientConfig.HEAD_BOB.get().floatValue() * scale * (mc.options.bobView().get() ? 0.5F : 1F);
+        float amp = moveAmt * bob * (1F + 0.7F * sprintLean);
+        float phase = Mth.lerp(partial, p.walkDistO, p.walkDist) * 3.4F;
+        pitch += Mth.sin(phase * 2F) * 0.38F * amp;
+        roll += Mth.sin(phase) * 0.55F * amp;
+        yaw += Mth.cos(phase) * 0.28F * amp;
+
+        double fwd = v.x * -Math.sin(yawRad) + v.z * Math.cos(yawRad);
+        fwdLean += ((float) Mth.clamp(fwd / 0.22D, -1D, 1.6D) - fwdLean) * follow;
+        pitch += fwdLean * 0.55F * ClientConfig.FORWARD_LEAN.get().floatValue() * scale;
+
+        float viewYaw = p.getViewYRot((float) partial);
+        if (haveYaw && dt > 0F) {
+            float rate = Mth.wrapDegrees(viewYaw - lastViewYaw) / dt;               // degrees per second
+            float want = Mth.clamp(rate * 0.0035F, -2.2F, 2.2F)
+                    * ClientConfig.TURN_LEAN.get().floatValue() * scale;
+            turnRoll += (want - turnRoll) * (1F - (float) Math.exp(-dt * 10F));
+        }
+        lastViewYaw = viewYaw;
+        haveYaw = true;
+        roll += turnRoll;
+
+        float airWant = grounded ? 0F : Mth.clamp((float) -v.y * 2.2F, -1.6F, 1.6F);
+        airPitch += (airWant - airPitch) * follow;
+        pitch += airPitch * ClientConfig.JUMP_SWAY.get().floatValue() * scale;
+
+        float idle = (1F - Mth.clamp(moveAmt, 0F, 1F)) * ClientConfig.IDLE_SWAY.get().floatValue() * scale;
+        float ts = System.nanoTime() / 1.0E9F;
+        pitch += Mth.sin(ts * 0.9F) * 0.06F * idle;
+        yaw += Mth.sin(ts * 0.6F + 1F) * 0.05F * idle;
+        roll += Mth.sin(ts * 0.75F + 2F) * 0.04F * idle;
 
         // aiming sway with a rifle in hand
         if (p.getMainHandItem().getItem() instanceof GunItem) {
