@@ -5,7 +5,7 @@ The barrel bore axis is the Z axis through the origin.
 """
 import numpy as np
 
-from gunlib import Clip, Model, add_box, add_loft, add_tube
+from gunlib import Clip, Model, add_box, add_loft, add_screw, add_tube
 
 TEXTURE = "textures/gun/kar98k.png"
 
@@ -48,8 +48,8 @@ def build():
     arm_l = m.bone("arm_l", "root", pivot=tuple(FORE))
 
     # ------------------------------------------------------------------ barrel
-    add_tube(m, gun, (0, 0, -622), (0, 0, -62), 6.5, 10.5, 16, "steel")
-    add_tube(m, gun, (0, 0, -622), (0, 0, -606), 8.0, 8.0, 16, "steel_worn")      # muzzle crown
+    add_tube(m, gun, (0, 0, -622), (0, 0, -62), 6.5, 10.5, 24, "steel")
+    add_tube(m, gun, (0, 0, -622), (0, 0, -606), 8.0, 8.0, 24, "steel_worn")      # muzzle crown
     # front sight base + blade + hood
     add_box(m, gun, (-5.5, 5.5, -602), (5.5, 9.5, -580), "steel")
     add_box(m, gun, (-1.0, 9.5, -596), (1.0, SIGHT_Y + 2.0, -593), "steel_bright")
@@ -84,9 +84,11 @@ def build():
     add_box(m, gun, (-17.2, -108, 462), (17.2, 15.5, 468), "steel_worn")            # butt plate
     add_box(m, gun, (-2.5, -50, 255), (2.5, -42, 262), "steel_bright")              # swivel
     # ---------------------------------------------------------------- receiver
-    add_tube(m, gun, (0, 0, -128), (0, 0, -64), 19.5, 19.5, 16, "steel")           # ring
-    add_tube(m, gun, (0, 0, -64), (0, 0, 84), 17.5, 17.5, 16, "steel_worn")
-    add_box(m, gun, (-16.5, -46, -58), (16.5, -12, 48), "steel_worn")               # mag well
+    add_tube(m, gun, (0, 0, -128), (0, 0, -64), 19.5, 19.5, 24, "steel")           # ring
+    add_tube(m, gun, (0, 0, -64), (0, 0, 84), 17.5, 17.5, 24, "steel_worn")
+    add_box(m, gun, (-16.5, -46, -58), (16.5, -12, 48), "steel_worn",
+            decals={"east": {"text": "KAR98K 1943", "size": 4.2, "x": 0.5, "y": 0.5},
+                    "west": {"text": "WW2 ARMS", "size": 4.2, "x": 0.5, "y": 0.5}})               # mag well
     add_box(m, gun, (-14, -64, -54), (14, -46, 46), "steel")                         # floorplate bulge
     add_box(m, gun, (-14.5, -66, -50), (14.5, -63, 42), "steel_bright")
     # trigger guard
@@ -100,18 +102,35 @@ def build():
     add_box(m, trigger, (-2.0, -45, 24), (2.0, -27, 29), "steel_bright",
             rot=(-18, 0, 0), rot_center=(0, -28, 26))
     # -------------------------------------------------------------------- bolt
-    add_tube(m, bolt, (0, 0, -34), (0, 0, 64), 9.5, 9.5, 16, "steel_bright", grain=(0, 0, 1))
-    add_tube(m, bolt, (0, 0, 64), (0, 0, 136), 11.5, 11.5, 16, "steel_worn")        # shroud
-    add_tube(m, bolt, (0, 0, 136), (0, 0, 150), 6.5, 6.5, 12, "black")              # cocking piece
+    add_tube(m, bolt, (0, 0, -34), (0, 0, 64), 9.5, 9.5, 24, "steel_bright", grain=(0, 0, 1))
+    add_tube(m, bolt, (0, 0, 64), (0, 0, 136), 11.5, 11.5, 24, "steel_worn")        # shroud
+    add_tube(m, bolt, (0, 0, 136), (0, 0, 150), 6.5, 6.5, 16, "black")              # cocking piece
     add_box(m, bolt, (-15, 6.0, 122), (15, 10.0, 134), "black")                      # safety wing
     # handle: stem to the right, bend down, knob
     add_box(m, bolt, (9, -3.5, 54), (66, 3.5, 61), "steel_bright", grain=(1, 0, 0))
     add_box(m, bolt, (59, -26, 54), (66, 3.5, 61), "steel_bright")
-    add_tube(m, bolt, (62.5, -50, 57.5), (62.5, -24, 57.5), 10.5, 8.0, 12, "steel_worn")
+    add_tube(m, bolt, (62.5, -50, 57.5), (62.5, -24, 57.5), 10.5, 8.0, 16, "steel_worn")
+    # ------------------------------------------------------- fine detail
+    for sx in (-1, 1):
+        add_screw(m, gun, (sx * 16.5, -29, -44), (sx, 0, 0))                       # action screws
+        add_screw(m, gun, (sx * 16.5, -29, 36), (sx, 0, 0))
+        add_screw(m, gun, (sx * 17.1, -50, 278), (sx, 0, 0), r=1.8)               # sling-slot escutcheon
+        add_box(m, gun, (sx * 17.0 - 0.4, -50, 270), (sx * 17.0 + 0.4, -44, 292), "black")
+        add_screw(m, gun, (sx * 8, -4, 468), (0, 0, 1), r=2.4)                     # butt plate screws
+        add_screw(m, gun, (sx * 8, -96, 468), (0, 0, 1), r=2.4)
+    add_screw(m, gun, (0, -58, 62), (0, -1, 0), r=2.2)                              # trigger guard screws
+    add_screw(m, gun, (0, -66, 62), (0, -1, 0), r=2.2)
+    for i in range(7):                                                                # leaf graduations
+        zz = -180.0 + i * 6.0
+        add_box(m, gun, (-5.0, 16.5, zz), (5.0, 16.9, zz + 0.7), "black")
+    for z0 in (8.0, 20.0, 32.0):                                                      # bolt body rings
+        add_tube(m, bolt, (0, 0, z0), (0, 0, z0 + 1.6), 10.3, 10.3, 24, "steel_worn")
+    add_tube(m, gun, (0, 0, -500), (0, 0, -490), 9.6, 9.6, 24, "steel_worn")           # barrel shoulder
+    add_tube(m, gun, (0, 0, -300), (0, 0, -292), 9.9, 9.9, 24, "steel_worn")
     # ----------------------------------------------------------- ejected casing
-    add_tube(m, casing, (0, 8, 0), (0, 8, 36), 5.9, 5.9, 12, "brass", grain=(0, 0, 1))
-    add_tube(m, casing, (0, 8, -8), (0, 8, 0), 4.2, 5.9, 12, "brass")
-    add_tube(m, casing, (0, 8, 36), (0, 8, 38.5), 6.9, 6.9, 12, "brass")
+    add_tube(m, casing, (0, 8, 0), (0, 8, 36), 5.9, 5.9, 16, "brass", grain=(0, 0, 1))
+    add_tube(m, casing, (0, 8, -8), (0, 8, 0), 4.2, 5.9, 16, "brass")
+    add_tube(m, casing, (0, 8, 36), (0, 8, 38.5), 6.9, 6.9, 16, "brass")
     # -------------------------------------------------------- stripper clip
     add_box(m, clip, (-12, 20, 60), (12, 84, 63), "steel_bright")                    # strap
     add_box(m, clip, (-12, 20, 56), (-9, 84, 60), "steel_bright")
@@ -119,10 +138,10 @@ def build():
     for i in range(5):
         y = 27 + i * 12.0
         x = 3.0 if i % 2 else -3.0
-        add_tube(m, rounds, (x, y, 12), (x, y, 52), 5.9, 5.9, 12, "brass")
-        add_tube(m, rounds, (x, y, -26), (x, y, 12), 4.1, 5.5, 12, "brass")
-        add_tube(m, rounds, (x, y, -48), (x, y, -26), 0.8, 3.9, 12, "copper")
-        add_tube(m, rounds, (x, y, 52), (x, y, 54.5), 6.9, 6.9, 12, "brass")
+        add_tube(m, rounds, (x, y, 12), (x, y, 52), 5.9, 5.9, 16, "brass")
+        add_tube(m, rounds, (x, y, -26), (x, y, 12), 4.1, 5.5, 16, "brass")
+        add_tube(m, rounds, (x, y, -48), (x, y, -26), 0.8, 3.9, 16, "copper")
+        add_tube(m, rounds, (x, y, 52), (x, y, 54.5), 6.9, 6.9, 16, "brass")
     # ------------------------------------------------------------- muzzle flash
     for rot in ((0, 0, 0), (0, 0, 90), (0, 0, 45), (0, 0, 135)):
         add_box(m, flash, (-34, -34, -652), (34, 34, -651.9), "flash", rot=rot,
@@ -130,8 +149,8 @@ def build():
     add_box(m, flash, (-3, -3, -740), (3, 3, -628), "flash", hide=("north", "south"))
     # ------------------------------------------------------------- right arm
     # everything is authored relative to the wrist; the forearm runs back and down
-    add_tube(m, arm_r, (52, -52, 150), (150, -178, 470), 33, 40, 12, "sleeve")
-    add_tube(m, arm_r, (46, -46, 134), (58, -58, 166), 36, 36, 12, "cuff")
+    add_tube(m, arm_r, (52, -52, 150), (150, -178, 470), 33, 40, 16, "sleeve")
+    add_tube(m, arm_r, (46, -46, 134), (58, -58, 166), 36, 36, 16, "cuff")
     # gripping hand: palm on the right of the wrist, fingers wrapped underneath
     add_box(m, hand_r_grip, (17.5, -66, 100), (40, -8, 150), "glove", grain=(0, 1, 0))
     for k in range(4):
@@ -149,8 +168,8 @@ def build():
         add_box(m, hand_r_fist, (-30, -75, z0), (-24, -23, z0 + 8.5), "glove", grain=(0, 1, 0))
     add_box(m, hand_r_fist, (-20, -23, 106), (22, -11, 132), "glove")
     # ------------------------------------------------------------- left arm
-    add_tube(m, arm_l, (-18, -52, -228), (-150, -176, 150), 32, 40, 12, "sleeve")
-    add_tube(m, arm_l, (-18, -50, -240), (-26, -56, -214), 35, 35, 12, "cuff")
+    add_tube(m, arm_l, (-18, -52, -228), (-150, -176, 150), 32, 40, 16, "sleeve")
+    add_tube(m, arm_l, (-18, -50, -240), (-26, -56, -214), 35, 35, 16, "cuff")
     # cupped hand under the forestock, thumb along the side
     add_box(m, arm_l, (-30, -62, -268), (22, -40, -226), "glove", grain=(1, 0, 0))
     for k in range(4):

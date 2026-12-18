@@ -8,7 +8,7 @@ Hands are authored AT THE WRIST / FORE point: the animation moves an arm by
 """
 import numpy as np
 
-from gunlib import Clip, Model, add_box, add_loft, add_tube
+from gunlib import Clip, Model, add_box, add_loft, add_screw, add_tube
 
 TEXTURE = "textures/gun/m1_garand.png"
 
@@ -55,16 +55,16 @@ def build():
     arm_l = m.bone("arm_l", "root", pivot=tuple(FORE))
 
     # ------------------------------------------------------------------ barrel
-    add_tube(m, gun, (0, 0, -640), (0, 0, -75), 6.8, 10.0, 16, "steel")
-    add_tube(m, gun, (0, 0, -640), (0, 0, -625), 8.2, 8.2, 16, "steel_worn")        # muzzle
+    add_tube(m, gun, (0, 0, -640), (0, 0, -75), 6.8, 10.0, 24, "steel")
+    add_tube(m, gun, (0, 0, -640), (0, 0, -625), 8.2, 8.2, 24, "steel_worn")        # muzzle
     # front sight: base, blade and the two protecting ears
     add_box(m, gun, (-7, 6, -604), (7, 10.5, -566), "steel")
     add_box(m, gun, (-0.9, 10.5, -588), (0.9, SIGHT_Y + 0.5, -585), "steel_bright")
     add_box(m, gun, (-11.5, 6, -606), (-8.5, SIGHT_Y + 5, -566), "steel")
     add_box(m, gun, (8.5, 6, -606), (11.5, SIGHT_Y + 5, -566), "steel")
     # gas cylinder under the barrel, with its lock and bayonet lug
-    add_tube(m, gun, (0, -14.5, -596), (0, -14.5, -300), 7.2, 7.2, 12, "steel_worn")
-    add_tube(m, gun, (0, -14.5, -612), (0, -14.5, -584), 9.2, 9.2, 12, "steel")
+    add_tube(m, gun, (0, -14.5, -596), (0, -14.5, -300), 7.2, 7.2, 16, "steel_worn")
+    add_tube(m, gun, (0, -14.5, -612), (0, -14.5, -584), 9.2, 9.2, 16, "steel")
     add_box(m, gun, (-4, -30, -600), (4, -22, -580), "steel")
     # lower band with sling swivel
     add_box(m, gun, (-21, -34, -436), (21, 12, -420), "steel_worn")
@@ -78,8 +78,10 @@ def build():
                       (420, 10, -102, 17.5), (470, 13, -108, 17)], "wood")               # buttstock
     add_box(m, gun, (-17.5, -112, 469), (17.5, 16, 475), "steel_worn")                  # butt plate
     # ---------------------------------------------------------------- receiver
-    add_tube(m, gun, (0, 0, -125), (0, 0, -70), 19.5, 19.5, 16, "steel")
-    add_box(m, gun, (-16.5, -30, -70), (16.5, 16, 130), "steel_worn")
+    add_tube(m, gun, (0, 0, -125), (0, 0, -70), 19.5, 19.5, 24, "steel")
+    add_box(m, gun, (-16.5, -30, -70), (16.5, 16, 130), "steel_worn",
+            decals={"east": {"text": "U.S. RIFLE CAL. .30 M1", "size": 4.6, "x": 0.55, "y": 0.78},
+                    "west": {"text": "WW2 ARMS", "size": 4.6, "x": 0.5, "y": 0.78}})
     add_box(m, gun, (-12, 16, -60), (12, 22, 110), "steel")
     add_box(m, gun, (16.4, -4, -5), (16.8, 16, 72), "black")                            # ejection port
     # rear aperture sight on the receiver, windage knob on the right
@@ -89,22 +91,34 @@ def build():
     add_box(m, gun, (-7, 24, APERTURE_Z - 3), (7, 28, APERTURE_Z + 3), "steel_bright")
     add_box(m, gun, (-7, 28, APERTURE_Z - 3), (-3, 34, APERTURE_Z + 3), "steel_bright")
     add_box(m, gun, (3, 28, APERTURE_Z - 3), (7, 34, APERTURE_Z + 3), "steel_bright")
-    add_tube(m, gun, (7, 26, APERTURE_Z), (16, 26, APERTURE_Z), 5.0, 5.0, 12, "steel_worn")
+    add_tube(m, gun, (7, 26, APERTURE_Z), (16, 26, APERTURE_Z), 5.0, 5.0, 16, "steel_worn")
     # trigger guard
     add_box(m, gun, (-1.6, -72, 50), (1.6, -68, 146), "steel")
     add_box(m, gun, (-1.6, -68, 50), (1.6, -30, 54), "steel")
     add_box(m, gun, (-1.6, -68, 142), (1.6, -30, 146), "steel")
     add_box(m, trigger, (-2, -58, 86), (2, -34, 91), "steel_bright",
             rot=(-18, 0, 0), rot_center=(0, -36, 88))
+    # ------------------------------------------------------- fine detail
+    for sx in (-1, 1):
+        add_screw(m, gun, (sx * 16.5, -20, 110), (sx, 0, 0))                       # receiver pins
+        add_screw(m, gun, (sx * 16.5, -20, -55), (sx, 0, 0))
+        add_screw(m, gun, (sx * 8, -4, 475), (0, 0, 1), r=2.4)                     # butt plate screws
+        add_screw(m, gun, (sx * 8, -100, 475), (0, 0, 1), r=2.4)
+    add_screw(m, gun, (0, -72, 70), (0, -1, 0), r=2.2)                              # guard screws
+    add_screw(m, gun, (0, -72, 130), (0, -1, 0), r=2.2)
+    add_screw(m, gun, (-3, -14.5, -300), (-1, 0, 0), r=2.0)                         # gas cylinder cap
+    for i in range(6):                                                                # aperture elevation marks
+        add_box(m, gun, (-5.0, 16.5, 46 + i * 7.0), (-4.0, 16.9, 46.7 + i * 7.0), "black")
+    add_tube(m, gun, (0, 0, -300), (0, 0, -292), 10.4, 10.4, 24, "steel_worn")      # barrel shoulder
     # ------------------------------------------- bolt carrier, operating rod, handle
-    add_tube(m, bolt, (19, 3, -190), (19, 3, 52), 3.4, 3.4, 8, "steel_bright", grain=(0, 0, 1))
+    add_tube(m, bolt, (19, 3, -190), (19, 3, 52), 3.4, 3.4, 12, "steel_bright", grain=(0, 0, 1))
     add_box(m, bolt, (16.85, 0, 0), (17.5, 14, 44), "steel_bright")                      # visible in the port
     add_box(m, bolt, (16, -4, 50), (34, 4, 62), "steel_bright", grain=(1, 0, 0))
-    add_tube(m, bolt, (33, 0, 56), (42, 0, 56), 9.0, 10.0, 12, "steel_worn")
+    add_tube(m, bolt, (33, 0, 56), (42, 0, 56), 9.0, 10.0, 16, "steel_worn")
     # ----------------------------------------------------------- ejected case
-    add_tube(m, casing, (14, 8, 10), (14, 8, 73), 5.9, 5.9, 8, "brass", grain=(0, 0, 1), caps=(False, True))
-    add_tube(m, casing, (14, 8, -4), (14, 8, 10), 4.2, 5.9, 8, "brass", caps=(True, False))
-    add_tube(m, casing, (14, 8, 73), (14, 8, 75.5), 6.9, 6.9, 8, "brass")
+    add_tube(m, casing, (14, 8, 10), (14, 8, 73), 5.9, 5.9, 12, "brass", grain=(0, 0, 1), caps=(False, True))
+    add_tube(m, casing, (14, 8, -4), (14, 8, 10), 4.2, 5.9, 12, "brass", caps=(True, False))
+    add_tube(m, casing, (14, 8, 73), (14, 8, 75.5), 6.9, 6.9, 12, "brass")
     # ------------------------------------------- en-bloc clip with eight rounds
     add_box(m, clip, (-15, -54, -6), (-12.5, 22, 56), "steel_bright")
     add_box(m, clip, (12.5, -54, -6), (15, 22, 56), "steel_bright")
@@ -112,17 +126,17 @@ def build():
     for i in range(8):
         y = -46.0 + i * 8.9
         x = 3.2 if i % 2 else -3.2
-        add_tube(m, clip, (x, y, -8), (x, y, 53), 5.6, 5.6, 8, "brass", caps=(False, True))
-        add_tube(m, clip, (x, y, -24), (x, y, -8), 3.9, 5.6, 8, "brass", caps=(False, False))
-        add_tube(m, clip, (x, y, -50), (x, y, -24), 1.0, 3.9, 8, "copper", caps=(False, False))
+        add_tube(m, clip, (x, y, -8), (x, y, 53), 5.6, 5.6, 12, "brass", caps=(False, True))
+        add_tube(m, clip, (x, y, -24), (x, y, -8), 3.9, 5.6, 12, "brass", caps=(False, False))
+        add_tube(m, clip, (x, y, -50), (x, y, -24), 1.0, 3.9, 12, "copper", caps=(False, False))
     # ------------------------------------------------------------ muzzle flash
     for rot in ((0, 0, 0), (0, 0, 90), (0, 0, 45), (0, 0, 135)):
         add_box(m, flash, (-34, -34, -668), (34, 34, -667.9), "flash", rot=rot,
                 rot_center=(0, 0, -668), hide=("south", "up", "down", "east", "west"))
     add_box(m, flash, (-3, -3, -756), (3, 3, -644), "flash", hide=("north", "south"))
     # --------------------------------------------------------------- right arm
-    tube_rel(m, arm_r, WRIST, (52, -16, 22), (150, -142, 342), 33, 40, 12, "sleeve")
-    tube_rel(m, arm_r, WRIST, (46, -10, 6), (58, -22, 38), 36, 36, 12, "cuff")
+    tube_rel(m, arm_r, WRIST, (52, -16, 22), (150, -142, 342), 33, 40, 16, "sleeve")
+    tube_rel(m, arm_r, WRIST, (46, -10, 6), (58, -22, 38), 36, 36, 16, "cuff")
     box_rel(m, hand_r_grip, WRIST, (17.5, -30, -28), (40, 28, 22), "glove", grain=(0, 1, 0))
     for k in range(4):
         z0 = -26 + k * 12.5
@@ -136,8 +150,8 @@ def build():
         box_rel(m, hand_r_fist, WRIST, (-30, -39, z0), (-24, 13, z0 + 8.5), "glove", grain=(0, 1, 0))
     box_rel(m, hand_r_fist, WRIST, (-20, 13, -22), (22, 25, 4), "glove")
     # ---------------------------------------------------------------- left arm
-    tube_rel(m, arm_l, FORE, (-18, -18, 17), (-150, -142, 395), 32, 40, 12, "sleeve")
-    tube_rel(m, arm_l, FORE, (-18, -16, 5), (-26, -22, 31), 35, 35, 12, "cuff")
+    tube_rel(m, arm_l, FORE, (-18, -18, 17), (-150, -142, 395), 32, 40, 16, "sleeve")
+    tube_rel(m, arm_l, FORE, (-18, -16, 5), (-26, -22, 31), 35, 35, 16, "cuff")
     box_rel(m, arm_l, FORE, (-30, -28, -23), (22, -6, 19), "glove", grain=(1, 0, 0))
     for k in range(4):
         z0 = -23 + k * 10.5

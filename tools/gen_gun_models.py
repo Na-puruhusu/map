@@ -95,13 +95,14 @@ def item_model_json():
 
 def outputs_for(gun_id, mod):
     model, anim = check_consistency(gun_id, mod)
-    atlas, texels = gunlib.build_atlas(model, 1024)
-    model_json = gunlib.export_model(model, 1024)
+    atlas, texels = gunlib.build_atlas(model, 2048)
+    model_json = gunlib.export_model(model, 2048)
     files = {
         ASSETS / f"gunmodels/{gun_id}.json": ("text", json_text(model_json)),
         ASSETS / f"gunmodels/{gun_id}.anim.json": ("text", json_text(anim)),
         ASSETS / f"models/item/{gun_id}.json": ("text", json_text(item_model_json(), indent=2)),
         ASSETS / f"textures/gun/{gun_id}.png": ("png", Image.fromarray(atlas)),
+        ASSETS / f"textures/gun/{gun_id}.png.mcmeta": ("text", json_text({"texture": {"blur": True}}, indent=2)),
     }
     return files, model_json, anim, atlas, texels
 

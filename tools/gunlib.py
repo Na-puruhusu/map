@@ -45,13 +45,14 @@ def mat4(rot=None, trans=(0, 0, 0), scale=(1, 1, 1)):
 class Rect:
     """A rectangle of texture that one or more quads are mapped onto."""
 
-    def __init__(self, w_mm, h_mm, material, grain=None, tint=1.0, seed=0):
+    def __init__(self, w_mm, h_mm, material, grain=None, tint=1.0, seed=0, decal=None):
         self.w_mm = max(float(w_mm), 0.5)
         self.h_mm = max(float(h_mm), 0.5)
         self.material = material
         self.grain = grain  # 'u', 'v' or None (None = end grain / isotropic)
         self.tint = tint
         self.seed = seed
+        self.decal = decal
         self.px = (0, 0)
         self.pw = 1
         self.ph = 1
@@ -88,9 +89,9 @@ class Model:
         self.bones[name] = b
         return b
 
-    def new_rect(self, w, h, material, grain=None, tint=1.0):
+    def new_rect(self, w, h, material, grain=None, tint=1.0, decal=None):
         self._seed += 1
-        r = Rect(w, h, material, grain, tint, self._seed)
+        r = Rect(w, h, material, grain, tint, self._seed, decal)
         self.rects.append(r)
         return r
 
@@ -113,7 +114,8 @@ UNIT_UV = [(0, 0), (1, 0), (1, 1), (0, 1)]
 
 
 def add_box(model, bone, lo, hi, material, rot=None, rot_center=None, grain=None,
-            hide=(), tint=1.0):
+            hide=(), tint=1.0, decals=None):
+    """decals: {face: {"text", "size"(mm), "x", "y"(0..1), "rot"(bool), "strength"}}"""
     x0, y0, z0 = lo
     x1, y1, z1 = hi
     faces = {
@@ -137,8 +139,24 @@ def add_box(model, bone, lo, hi, material, rot=None, rot_center=None, grain=None
             nn = r @ nn
         w = np.linalg.norm(v[1] - v[0])
         h = np.linalg.norm(v[3] - v[0])
-        rect = model.new_rect(w, h, material, _grain_for(v, grain), tint)
+        rect = model.new_rect(w, h, material, _grain_for(v, grain), tint,
+                              (decals or {}).get(name))
         bone.quads.append(Quad(v, UNIT_UV, nn, rect))
+
+
+def add_screw(model, bone, pos, axis=(1, 0, 0), r=2.3, head=0.9, material="steel_bright"):
+    """Round screw head with a slot, sitting on a surface at pos, pointing along axis."""
+    a = norm(np.array(axis, dtype=float))
+    p = np.array(pos, dtype=float)
+    add_tube(model, bone, p, p + a * head, r, r * 0.92, 10, material, caps=(False, True))
+    e = np.cross(a, [0, 1, 0]) if abs(a[1]) < 0.9 else np.cross(a, [1, 0, 0])
+    e = norm(e)
+    q = p + a * (head + 0.05)
+    n = 4
+    v = np.array([q + e * r * 0.8 + np.cross(a, e) * 0.28, q - e * r * 0.8 + np.cross(a, e) * 0.28,
+                  q - e * r * 0.8 - np.cross(a, e) * 0.28, q + e * r * 0.8 - np.cross(a, e) * 0.28])
+    rect = model.new_rect(r * 1.6, 0.6, "black", None, 1.0)
+    bone.quads.append(Quad(v, UNIT_UV, a, rect))
 
 
 def _frame(axis):
@@ -257,6 +275,57 @@ def _grid(h, w):
     return xx.astype(np.float32), yy.astype(np.float32)
 
 
+_FONT_CACHE = {}
+
+
+def _font(px):
+    px = max(6, int(round(px)))
+    if px not in _FONT_CACHE:
+        from PIL import ImageFont
+        font = None
+        for name in ("DejaVuSansMono-Bold.ttf", "DejaVuSans-Bold.ttf", "LiberationMono-Bold.ttf"):
+            try:
+                font = ImageFont.truetype(name, px)
+                break
+            except OSError:
+                continue
+        _FONT_CACHE[px] = font or ImageFont.load_default()
+    return _FONT_CACHE[px]
+
+
+def _decal_mask(rect, T):
+    """Float mask (0..1) of a stamped marking, or None."""
+    d = rect.decal
+    if not d:
+        return None
+    from PIL import ImageDraw
+    img = Image.new("L", (rect.pw, rect.ph), 0)
+    dr = ImageDraw.Draw(img)
+    font = _font(d.get("size", 5.0) * T)
+    text = d["text"]
+    l, t, r, b = dr.textbbox((0, 0), text, font=font)
+    tw, th = r - l, b - t
+    pad = 0
+    if d.get("rot"):
+        tmp = Image.new("L", (tw + 4, th + 4), 0)
+        ImageDraw.Draw(tmp).text((2 - l, 2 - t), text, fill=255, font=font)
+        tmp = tmp.rotate(90, expand=True)
+        ox = int(d.get("x", 0.5) * (rect.pw - tmp.width))
+        oy = int(d.get("y", 0.5) * (rect.ph - tmp.height))
+        img.paste(tmp, (ox, oy))
+    else:
+        ox = int(d.get("x", 0.5) * (rect.pw - tw)) - l
+        oy = int(d.get("y", 0.5) * (rect.ph - th)) - t
+        dr.text((ox + pad, oy + pad), text, fill=255, font=font)
+    m = np.asarray(img, dtype=np.float32) / 255.0
+    return m * d.get("strength", 1.0)
+
+
+def _edge_dist(h, w):
+    xx, yy = _grid(h, w)
+    return np.minimum(np.minimum(xx, w - 1 - xx), np.minimum(yy, h - 1 - yy))
+
+
 def _paint(rect, T, rng):
     """Return (rgb float HxWx3 in 0..255, alpha HxW in 0..1)."""
     w, h = rect.pw, rect.ph
@@ -264,66 +333,115 @@ def _paint(rect, T, rng):
     alpha = np.ones((h, w), dtype=np.float32)
     mat = rect.material
     mm = T  # pixels per mm
+    ed = _edge_dist(h, w) / max(mm, 0.01)  # distance to the rect border in mm
 
     def aniso(long_mm, short_mm):
         if rect.grain == "v":
             return _noise(rng, h, w, short_mm * mm, long_mm * mm)
         return _noise(rng, h, w, long_mm * mm, short_mm * mm)
 
+    def fine():
+        return rng.random((h, w)).astype(np.float32)
+
+    mask = _decal_mask(rect, T)
+    edge_wear = None
+
     if mat == "wood":
-        base = np.array([116, 72, 40], dtype=np.float32)
+        base = np.array([100, 64, 38], dtype=np.float32)
         if rect.grain in ("u", "v"):
-            a = aniso(90, 1.8)
-            b = aniso(45, 5.0)
-            fine = aniso(25, 0.7)
-            shade = 0.70 + 0.55 * a + 0.20 * (b - 0.5) - 0.18 * (fine > 0.78)
+            cross = (yy if rect.grain == "u" else xx) / max(mm, 0.01)       # mm across the grain
+            along = (xx if rect.grain == "u" else yy) / max(mm, 0.01)
+            warp = (aniso(120, 14) - 0.5) * 9.0 + (aniso(40, 4) - 0.5) * 1.6
+            ring_w = 2.3 + 1.2 * rng.random()
+            rings = 0.5 + 0.5 * np.sin((cross + warp + 0.02 * along) * (2 * math.pi / ring_w))
+            late = rings ** 3.0                                           # dark late-wood bands
+            streak = aniso(70, 0.9)
+            pores = (aniso(7, 0.28) > 0.80).astype(np.float32)
+            figure = aniso(160, 30)                                       # broad tonal drift
+            shade = 0.98 - 0.24 * late + 0.22 * (streak - 0.5) + 0.18 * (figure - 0.5)
+            shade -= 0.20 * pores
+            shade += 0.05 * (fine() - 0.5)
+            tone = np.array([1.0, 0.97, 0.93], dtype=np.float32) * (0.9 + 0.2 * figure[..., None])
+            rgb = base[None, None, :] * shade[..., None] * tone
+            # light handling wear and the odd ding
+            for _ in range(int(w * h / (mm * mm) / 2200)):
+                cx, cy = rng.random() * w, rng.random() * h
+                r = (0.4 + rng.random() * 1.1) * mm
+                d = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2) / r
+                rgb *= (1 - 0.35 * np.clip(1 - d, 0, 1))[..., None]
+            edge_wear = (0.10, 1.2, np.array([150, 104, 66], dtype=np.float32))
         else:  # end grain: growth rings
             cx, cy = w / 2 + rng.random() * w * 0.4, h / 2 + rng.random() * h * 0.4
             d = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2) / max(mm, 0.01)
-            shade = 0.80 + 0.28 * np.sin(d * 0.9 + 3 * _noise(rng, h, w, 6 * mm, 6 * mm))
-        rgb = base[None, None, :] * shade[..., None]
-        rgb += (_noise(rng, h, w, 1, 1)[..., None] - 0.5) * 7
+            wob = _noise(rng, h, w, 6 * mm, 6 * mm)
+            shade = 0.78 + 0.26 * np.sin(d * 1.15 + 3 * wob) + 0.06 * (fine() - 0.5)
+            rgb = base[None, None, :] * shade[..., None] * 0.92
     elif mat in ("steel", "steel_worn"):
-        base = np.array([42, 46, 53], dtype=np.float32)
-        n1 = _noise(rng, h, w, 14 * mm, 14 * mm)
-        n2 = _noise(rng, h, w, 1.0, 1.0)
-        shade = 0.88 + 0.26 * n1 + (n2 - 0.5) * 0.14
+        worn = mat == "steel_worn"
+        base = np.array([40, 44, 52], dtype=np.float32)
+        low = _noise(rng, h, w, 22 * mm, 22 * mm)
+        mid = _noise(rng, h, w, 4 * mm, 4 * mm)
+        grain = fine()
+        lines = aniso(60, 0.35) if rect.grain else _noise(rng, h, w, 40 * mm, 0.5 * mm)
+        shade = 0.90 + 0.20 * (low - 0.5) + 0.08 * (mid - 0.5) + 0.07 * (grain - 0.5) + 0.07 * (lines - 0.5)
         rgb = base[None, None, :] * shade[..., None]
-        if mat == "steel_worn":
-            specks = _noise(rng, h, w, 2.2 * mm, 2.2 * mm)
-            wear = (specks > 0.80) & (n2 > 0.45)
-            rgb[wear] = np.array([84, 86, 90], dtype=np.float32) * (0.8 + 0.4 * n2[wear, None])
+        rgb[..., 2] *= 1.0 + 0.10 * (low - 0.5)                          # blue/brown bluing drift
+        rgb[..., 0] *= 1.0 + 0.12 * (mid - 0.5)
+        if worn:
+            patch = _noise(rng, h, w, 3.0 * mm, 3.0 * mm)
+            m = np.clip((patch - 0.78) * 5.0, 0, 1) * (grain > 0.35) * 0.55
+            rgb = rgb * (1 - m[..., None] * 0.6) + np.array([88, 90, 95], dtype=np.float32) * (
+                0.8 + 0.4 * grain[..., None]) * (m[..., None] * 0.6)
+            for _ in range(int(w * h / (mm * mm) / 900)):              # fine scratches
+                x0, y0 = rng.random() * w, rng.random() * h
+                ang = rng.random() * math.pi
+                ln = (2 + rng.random() * 9) * mm
+                for s in np.linspace(0, 1, int(ln) + 1):
+                    px, py = int(x0 + math.cos(ang) * ln * s), int(y0 + math.sin(ang) * ln * s)
+                    if 0 <= px < w and 0 <= py < h:
+                        rgb[py, px] = rgb[py, px] * 0.5 + np.array([96, 98, 102], dtype=np.float32) * 0.5
+        edge_wear = (0.55 if worn else 0.32, 0.8, np.array([118, 120, 124], dtype=np.float32))
+        if mask is not None:
+            rgb = rgb + 46.0 * mask[..., None]
     elif mat == "steel_bright":
-        base = np.array([134, 138, 144], dtype=np.float32)
-        brushed = aniso(30, 0.6) if rect.grain else _noise(rng, h, w, 1, 1)
-        shade = 0.82 + 0.36 * brushed + 0.12 * (_noise(rng, h, w, 6 * mm, 6 * mm) - 0.5)
+        base = np.array([140, 144, 150], dtype=np.float32)
+        brushed = aniso(40, 0.4) if rect.grain else _noise(rng, h, w, 30 * mm, 0.5 * mm)
+        shade = 0.84 + 0.30 * brushed + 0.14 * (_noise(rng, h, w, 7 * mm, 7 * mm) - 0.5) + 0.04 * (fine() - 0.5)
         rgb = base[None, None, :] * shade[..., None]
+        edge_wear = (0.25, 0.6, np.array([196, 198, 202], dtype=np.float32))
+        if mask is not None:
+            rgb = rgb * (1 - 0.45 * mask[..., None])
     elif mat == "brass":
-        base = np.array([200, 158, 60], dtype=np.float32)
-        shade = 0.85 + 0.3 * _noise(rng, h, w, 3 * mm, 3 * mm)
+        base = np.array([196, 150, 56], dtype=np.float32)
+        shade = 0.82 + 0.30 * _noise(rng, h, w, 3 * mm, 3 * mm) + 0.08 * (fine() - 0.5)
+        tarn = np.clip((_noise(rng, h, w, 2 * mm, 2 * mm) - 0.72) * 5, 0, 1)
         rgb = base[None, None, :] * shade[..., None]
+        rgb = rgb * (1 - 0.35 * tarn[..., None])
+        edge_wear = (0.2, 0.5, np.array([230, 196, 110], dtype=np.float32))
     elif mat == "copper":
-        base = np.array([172, 100, 62], dtype=np.float32)
-        shade = 0.85 + 0.3 * _noise(rng, h, w, 3 * mm, 3 * mm)
+        base = np.array([168, 96, 58], dtype=np.float32)
+        shade = 0.82 + 0.30 * _noise(rng, h, w, 3 * mm, 3 * mm) + 0.06 * (fine() - 0.5)
         rgb = base[None, None, :] * shade[..., None]
     elif mat == "black":
-        base = np.array([24, 25, 28], dtype=np.float32)
-        shade = 0.9 + 0.3 * _noise(rng, h, w, 2, 2)
+        base = np.array([22, 23, 26], dtype=np.float32)
+        shade = 0.9 + 0.25 * _noise(rng, h, w, 2, 2) + 0.08 * (fine() - 0.5)
         rgb = base[None, None, :] * shade[..., None]
     elif mat == "sleeve":  # field-grey wool twill
-        base = np.array([92, 98, 90], dtype=np.float32)
-        twill = (((xx + yy) % 4) < 2).astype(np.float32)
-        shade = 0.86 + 0.12 * twill + 0.18 * (_noise(rng, h, w, 5 * mm, 5 * mm) - 0.5)
+        base = np.array([88, 94, 86], dtype=np.float32)
+        twill = (((xx + yy) % 3) < 1.5).astype(np.float32)
+        fibre = fine()
+        shade = 0.84 + 0.12 * twill + 0.16 * (_noise(rng, h, w, 6 * mm, 6 * mm) - 0.5) + 0.10 * (fibre - 0.5)
         rgb = base[None, None, :] * shade[..., None]
     elif mat == "cuff":
-        base = np.array([70, 74, 68], dtype=np.float32)
-        shade = 0.9 + 0.2 * _noise(rng, h, w, 2, 2)
+        base = np.array([66, 70, 64], dtype=np.float32)
+        shade = 0.9 + 0.2 * _noise(rng, h, w, 2, 2) + 0.10 * (fine() - 0.5)
         rgb = base[None, None, :] * shade[..., None]
     elif mat == "glove":
         base = np.array([62, 44, 32], dtype=np.float32)
-        crease = aniso(10, 1.5) if rect.grain else _noise(rng, h, w, 2, 2)
-        shade = 0.8 + 0.4 * crease + 0.15 * (_noise(rng, h, w, 4 * mm, 4 * mm) - 0.5)
+        crease = aniso(10, 1.2) if rect.grain else _noise(rng, h, w, 2, 2)
+        shade = 0.78 + 0.40 * crease + 0.18 * (_noise(rng, h, w, 4 * mm, 4 * mm) - 0.5) + 0.08 * (fine() - 0.5)
         rgb = base[None, None, :] * shade[..., None]
+        edge_wear = (0.12, 0.9, np.array([96, 70, 50], dtype=np.float32))
     elif mat == "flash":
         cx, cy = (w - 1) / 2, (h - 1) / 2
         dx, dy = (xx - cx) / max(w / 2, 1), (yy - cy) / max(h / 2, 1)
@@ -338,19 +456,19 @@ def _paint(rect, T, rng):
     else:
         raise ValueError(f"unknown material {mat}")
 
+    if mask is not None and mat in ("wood", "glove", "brass"):
+        rgb = rgb * (1 - 0.55 * mask[..., None])               # branded / stamped into the surface
+    if edge_wear is not None:
+        strength, width_mm, colour = edge_wear
+        k = np.exp(-ed / width_mm) * strength * (0.45 + 0.55 * _noise(rng, h, w, 1.5 * mm, 1.5 * mm))
+        rgb = rgb * (1 - k[..., None]) + colour[None, None, :] * k[..., None]
     rgb = rgb * rect.tint
-    if mat not in ("flash",) and w >= 4 and h >= 4:
-        edge = np.ones((h, w), dtype=np.float32)
-        edge[0, :] *= 0.86
-        edge[-1, :] *= 0.86
-        edge[:, 0] *= 0.86
-        edge[:, -1] *= 0.86
-        rgb = rgb * edge[..., None]
     return np.clip(rgb, 0, 255), alpha
 
 
-def build_atlas(model, size=1024, texel_options=(0.8, 0.7, 0.6, 0.5, 0.45, 0.4, 0.35, 0.3)):
-    """Pack all rects, paint them, return (RGBA uint8 array, texels_per_mm)."""
+def build_atlas(model, size=2048, texel_options=(1.8, 1.6, 1.4, 1.2, 1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4)):
+    """Pack all rects (1 px replicated border each, so linear filtering never bleeds),
+    paint them, return (RGBA uint8 array, texels_per_mm)."""
     for T in texel_options:
         for r in model.rects:
             r.pw = max(1, int(round(r.w_mm * T)))
@@ -359,13 +477,13 @@ def build_atlas(model, size=1024, texel_options=(0.8, 0.7, 0.6, 0.5, 0.45, 0.4, 
         x = y = shelf = 0
         ok = True
         for r in order:
-            if x + r.pw + 1 > size:
-                x, y, shelf = 0, y + shelf + 1, 0
-            if y + r.ph + 1 > size or r.pw + 1 > size:
+            if x + r.pw + 2 > size:
+                x, y, shelf = 0, y + shelf + 2, 0
+            if y + r.ph + 2 > size or r.pw + 2 > size:
                 ok = False
                 break
-            r.px = (x, y)
-            x += r.pw + 1
+            r.px = (x + 1, y + 1)
+            x += r.pw + 2
             shelf = max(shelf, r.ph)
         if ok:
             break
@@ -378,8 +496,8 @@ def build_atlas(model, size=1024, texel_options=(0.8, 0.7, 0.6, 0.5, 0.45, 0.4, 
         rng = np.random.default_rng(r.seed * 7919)
         rgb, alpha = _paint(r, T, rng)
         x, y = r.px
-        atlas[y:y + r.ph, x:x + r.pw, :3] = rgb.astype(np.uint8)
-        atlas[y:y + r.ph, x:x + r.pw, 3] = (alpha * 255).astype(np.uint8)
+        tile = np.dstack([np.clip(rgb, 0, 255), alpha * 255]).astype(np.uint8)
+        atlas[y - 1:y + r.ph + 1, x - 1:x + r.pw + 1] = np.pad(tile, ((1, 1), (1, 1), (0, 0)), mode="edge")
     return atlas, T
 
 
