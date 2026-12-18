@@ -38,6 +38,12 @@ public final class ClientGunState {
     private float lastReloadT = -1F;
     private float lastDrawT = -1F;
     private float lastDryT = -1F;
+    private float inspectStart = -100F;
+    private float lastInspectT = -1F;
+
+    // movement bob state
+    private float moveAmt;
+    private float airY;
 
     private float adsT;
     private float sprintT;
@@ -85,7 +91,7 @@ public final class ClientGunState {
         float now = now(mc, 0F);
         int slot = player.getInventory().selected;
         if (held.getItem() != lastItem || slot != lastSlot) {
-            fireStart = reloadStart = dryStart = -100F;
+            fireStart = reloadStart = dryStart = inspectStart = -100F;
             drawStart = now;
             lastDrawT = -1F;
         }
@@ -103,6 +109,14 @@ public final class ClientGunState {
 
         boolean inGame = mc.screen == null && mc.isWindowActive();
         adsHeld = inGame && mc.options.keyUse.isDown() && !reloading && !player.isSprinting();
+        if (adsHeld || player.isSprinting() || reloading) {
+            inspectStart = -100F;   // aiming, sprinting or reloading ends the inspection
+        }
+        while (GunKeys.INSPECT.consumeClick()) {
+            if (inGame) {
+                tryInspect(mc, player, held, gun);
+            }
+        }
         while (GunKeys.RELOAD.consumeClick()) {
             if (inGame) {
                 tryReload(mc, player, held, gun);
@@ -120,7 +134,7 @@ public final class ClientGunState {
         lastSlot = -1;
         lastNow = -1F;
         haveLastRot = false;
-        fireStart = reloadStart = drawStart = dryStart = -100F;
+        fireStart = reloadStart = drawStart = dryStart = inspectStart = -100F;
     }
 
     private boolean busy(float now, GunDef def, ItemStack stack, Minecraft mc) {
@@ -128,6 +142,20 @@ public final class ClientGunState {
                 || now - reloadStart < def.reloadTicks() / 20F
                 || now - drawStart < DRAW_SECONDS * 0.5F
                 || GunItem.isReloading(stack, mc.level.getGameTime());
+    }
+
+    /** G key: look the weapon over (TaCZ-style inspect animation). */
+    private void tryInspect(Minecraft mc, Player player, ItemStack stack, GunItem gun) {
+        GunAssets.Entry entry = GunAssets.INSTANCE.get(gun.getDef().id(), mc.getResourceManager());
+        if (entry == null || !entry.anim.has("inspect") || player.isSprinting() || adsHeld) {
+            return;
+        }
+        float now = now(mc, mc.getFrameTime());
+        if (busy(now, gun.getDef(), stack, mc) || now - inspectStart < entry.anim.clip("inspect").length) {
+            return;
+        }
+        inspectStart = now;
+        lastInspectT = -1F;
     }
 
     /** Left click. */
@@ -147,6 +175,7 @@ public final class ClientGunState {
             }
             return;
         }
+        inspectStart = -100F;
         fireStart = now;
         lastFireT = -1F;
         fireLast = GunItem.getAmmo(stack) == 1;
@@ -172,6 +201,7 @@ public final class ClientGunState {
         if (!player.getAbilities().instabuild && !hasAmmo(player, gun)) {
             return false;
         }
+        inspectStart = -100F;
         reloadStart = now;
         lastReloadT = -1F;
         ModNetwork.CHANNEL.sendToServer(new GunInputPacket(GunInputPacket.Action.RELOAD, false));
@@ -257,6 +287,13 @@ public final class ClientGunState {
             playCues(mc, player, draw, tDraw, lastDrawT);
             lastDrawT = tDraw;
         }
+        float tInspect = now - inspectStart;
+        if (anim.has("inspect") && tInspect >= 0F && tInspect < anim.clip("inspect").length) {
+            GunAnimationData.Clip insp = anim.clip("inspect");
+            insp.apply(pose, tInspect);
+            playCues(mc, player, insp, tInspect, lastInspectT);
+            lastInspectT = tInspect;
+        }
         if (tDry >= 0F && tDry < dry.length) {
             dry.apply(pose, tDry);
             playCues(mc, player, dry, tDry, lastDryT);
@@ -287,6 +324,29 @@ public final class ClientGunState {
             v = tmp;
         }
 
+        // ---- walking / sprinting bob and air sway (damped by aiming)
+        float bobX = 0F;
+        float bobY = 0F;
+        float bobRoll = 0F;
+        float bobPitch = 0F;
+        float motion = ClientConfig.motionScale();
+        if (motion > 0F) {
+            net.minecraft.world.phys.Vec3 vel = player.getDeltaMovement();
+            float hSpeed = (float) Math.sqrt(vel.x * vel.x + vel.z * vel.z);
+            float moveTarget = player.onGround() && !player.getAbilities().flying
+                    ? Mth.clamp(hSpeed / 0.2F, 0F, 1.6F) : 0F;
+            moveAmt += (moveTarget - moveAmt) * follow;
+            float airTarget = player.onGround() ? 0F : Mth.clamp((float) -vel.y * 70F, -26F, 26F);
+            airY += (airTarget - airY) * follow;
+            float phase = Mth.lerp(partial, player.walkDistO, player.walkDist) * 3.4F;
+            float quiet = 1F - 0.92F * getAdsProgress();
+            float amp = moveAmt * quiet * (1F + 0.8F * sprintT) * motion;
+            bobX = (float) Math.sin(phase) * 3.4F * amp;
+            bobY = (float) Math.sin(phase * 2F) * 2.8F * amp + airY * (1F - 0.7F * getAdsProgress()) * motion;
+            bobRoll = (float) Math.sin(phase) * 0.9F * amp;
+            bobPitch = (float) Math.cos(phase * 2F) * 0.5F * amp;
+        }
+
         // ---- view sway from mouse movement (damped spring)
         float yaw = Mth.rotLerp(partial, player.yRotO, player.getYRot());
         float pitch = Mth.lerp(partial, player.xRotO, player.getXRot());
@@ -303,14 +363,40 @@ public final class ClientGunState {
         haveLastRot = true;
 
         ps.pushPose();
-        ps.translate(v.pos[0] * 0.001F, v.pos[1] * 0.001F, v.pos[2] * 0.001F);
+        ps.translate((v.pos[0] + bobX) * 0.001F, (v.pos[1] + bobY) * 0.001F, v.pos[2] * 0.001F);
         ps.mulPose(new org.joml.Quaternionf().rotationZYX(
-                (float) Math.toRadians(v.rot[2]),
+                (float) Math.toRadians(v.rot[2] + bobRoll),
                 (float) Math.toRadians(v.rot[1] + swayYaw),
-                (float) Math.toRadians(v.rot[0] + swayPitch)));
+                (float) Math.toRadians(v.rot[0] + swayPitch + bobPitch)));
         float s = v.scale * 0.001F;
         ps.scale(s, s, s);
         GunRenderer.render(ps, buffers, light, model, pose, true);
+        ps.popPose();
+    }
+
+    /** Guns without a 3D model: draw the item model, moved to the screen centre while aiming. */
+    public void renderFallback(Minecraft mc, Player player, ItemStack stack,
+                               com.mojang.blaze3d.vertex.PoseStack ps,
+                               net.minecraft.client.renderer.MultiBufferSource buffers,
+                               int light, float partial) {
+        float now = now(mc, partial);
+        float dt = lastNow < 0F ? 0F : Mth.clamp(now - lastNow, 0F, 0.1F);
+        lastNow = now;
+        float follow = 1F - (float) Math.exp(-dt * BLEND_RATE);
+        adsT += ((adsHeld ? 1F : 0F) - adsT) * follow;
+        float sprintTarget = player.isSprinting() ? 1F : 0F;
+        sprintT += (sprintTarget - sprintT) * follow;
+        float a = getAdsProgress();
+        float kick = Math.max(0F, 1F - (now - fireStart) * 9F);
+        ps.pushPose();
+        ps.translate(Mth.lerp(a, 0.52F, 0.0F), Mth.lerp(a, -0.46F, -0.2F) - 0.25F * sprintT,
+                Mth.lerp(a, -0.78F, -0.45F) + 0.08F * kick);
+        ps.mulPose(com.mojang.math.Axis.YP.rotationDegrees(Mth.lerp(a, -12F, 0F) + 25F * sprintT));
+        ps.mulPose(com.mojang.math.Axis.XP.rotationDegrees(-6F * kick));
+        ps.scale(1.6F, 1.6F, 1.6F);
+        mc.getItemRenderer().renderStatic(player, stack,
+                net.minecraft.world.item.ItemDisplayContext.FIRST_PERSON_RIGHT_HAND, false, ps, buffers,
+                mc.level, light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, 0);
         ps.popPose();
     }
 

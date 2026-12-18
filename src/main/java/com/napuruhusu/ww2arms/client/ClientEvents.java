@@ -41,6 +41,7 @@ public final class ClientEvents {
         @SubscribeEvent
         public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
             event.register(GunKeys.RELOAD);
+            event.register(GunKeys.INSPECT);
         }
 
         @SubscribeEvent
@@ -132,10 +133,15 @@ public final class ClientEvents {
                 return;
             }
             GunAssets.Entry entry = GunAssets.INSTANCE.get(gun.getDef().id(), mc.getResourceManager());
-            if (entry == null) {
-                return; // no 3D model: vanilla draws the normal item
-            }
             event.setCanceled(true); // both hands: the model contains the arms
+            if (entry == null) { // no 3D model: draw the flat item, but it can still aim
+                if (event.getHand() == InteractionHand.MAIN_HAND) {
+                    ClientGunState.INSTANCE.renderFallback(mc, player, player.getMainHandItem(),
+                            event.getPoseStack(), event.getMultiBufferSource(), event.getPackedLight(),
+                            event.getPartialTick());
+                }
+                return;
+            }
             if (event.getHand() == InteractionHand.MAIN_HAND) {
                 ClientGunState.INSTANCE.renderFirstPerson(mc, player, gun, entry, event.getPoseStack(),
                         event.getMultiBufferSource(), event.getPackedLight(), event.getPartialTick());

@@ -8,6 +8,7 @@ Hands are authored AT THE WRIST / FORE point: the animation moves an arm by
 """
 import numpy as np
 
+from anim_common import inspect_semi
 from gunlib import Clip, Model, add_box, add_loft, add_screw, add_tube
 
 TEXTURE = "textures/gun/m1_garand.png"
@@ -296,7 +297,10 @@ def build_animations():
     c.key("gun", "rot", DRAW_TICKS / 20.0, (0, 0, 0))
     clips["draw"] = c
 
+    c, insp_cues = inspect_semi(BOLT_TRAVEL)
+    clips["inspect"] = c
     cues = {
+        "inspect": insp_cues,
         "fire": [(0.20, "garand_bolt"), (0.33, "brass_drop")],
         "fire_last": [(0.04, "garand_ping"), (0.33, "brass_drop")],
         "reload": [(1.20, "garand_clip_in"), (1.58, "garand_release"), (1.66, "garand_bolt")],

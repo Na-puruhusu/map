@@ -25,6 +25,7 @@
   "tooltip.ww2arms.magazine": "Magazine: %s / %s",
   "hud.ww2arms.reloading": "Reloading",
   "key.ww2arms.reload": "Reload",
+  "key.ww2arms.inspect": "Inspect weapon",
   "key.categories.ww2arms": "WW2 Arms",
   "subtitles.ww2arms.shot": "Gunshot",
   "subtitles.ww2arms.whiz": "Bullet whizzes past"

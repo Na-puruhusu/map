@@ -1,5 +1,5 @@
 {
-  "custom_models": ["kar98k", "m1_garand"],
+  "custom_models": ["kar98k", "m1_garand", "mosin_nagant", "lee_enfield", "type99_arisaka", "carcano_m91", "mas36"],
   "nations": {
     "usa":     {"en": "United States", "ja": "アメリカ",   "color": [85, 107, 47]},
     "germany": {"en": "Germany",       "ja": "ドイツ",     "color": [120, 120, 130]},
@@ -31,6 +31,7 @@
     "tooltip.ww2arms.magazine": {"en": "Magazine: %s / %s",     "ja": "装弾数: %s / %s"},
     "hud.ww2arms.reloading":   {"en": "Reloading",             "ja": "装填中"},
     "key.ww2arms.reload":      {"en": "Reload",                "ja": "リロード"},
+    "key.ww2arms.inspect":     {"en": "Inspect weapon",        "ja": "武器を確認"},
     "key.categories.ww2arms":  {"en": "WW2 Arms",              "ja": "WW2 Arms"},
     "subtitles.ww2arms.shot":  {"en": "Gunshot",               "ja": "銃声"},
     "subtitles.ww2arms.whiz":  {"en": "Bullet whizzes past",   "ja": "弾がかすめる"}

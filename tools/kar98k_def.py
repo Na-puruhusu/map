@@ -5,6 +5,7 @@ The barrel bore axis is the Z axis through the origin.
 """
 import numpy as np
 
+from anim_common import inspect_bolt
 from gunlib import Clip, Model, add_box, add_loft, add_screw, add_tube
 
 TEXTURE = "textures/gun/kar98k.png"
@@ -336,8 +337,12 @@ def build_animations():
     c.key("gun", "rot", L, (0, 0, 0))
     clips["draw"] = c
 
+    c, insp_cues = inspect_bolt(knob_offset)
+    clips["inspect"] = c
+
     # Sound cues: played on the client when the clip passes time t (seconds).
     cues = {
+        "inspect": insp_cues,
         "fire": [(0.60, "bolt_open"), (1.00, "bolt_close"), (1.10, "brass_drop")],
         "reload": [(0.64, "bolt_open"), (1.95, "clip_load"), (2.22, "round_push"),
                    (2.78, "bolt_close")],
