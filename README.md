@@ -25,7 +25,7 @@ python3 tools/gen_sounds.py               # 効果音(ffmpegが必要)
 `tools/assets_manifest.json` で管理します。両者が食い違うとスクリプトは停止します。
 
 ## 特徴
-- 自作レンダラーの3D銃モデル + 一人称アニメ(Kar98k, M1ガーランド)
+- 自作レンダラーの3D銃モデル + 一人称アニメ(全7挺。G=インスペクト、歩行ボブ、ADS)
 - カメラ演出(反動・近弾フリンチ・着地・リーン・ADS呼吸・ビネット)。`config/ww2arms-client.toml`で調整
 - 弾道音響(音速遅延・衝撃波・距離別音色・屋内残響・耳鳴り・跳弾)
 - 開発ツール: `tools/preview_clip.py <gun> <view> <clip> <time> out.png` でアニメの静止画を確認
