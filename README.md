@@ -29,3 +29,4 @@ python3 tools/gen_sounds.py               # 効果音(ffmpegが必要)
 - カメラ演出(反動・近弾フリンチ・着地・リーン・ADS呼吸・ビネット)。`config/ww2arms-client.toml`で調整
 - 弾道音響(音速遅延・衝撃波・距離別音色・屋内残響・耳鳴り・跳弾)
 - 開発ツール: `tools/preview_clip.py <gun> <view> <clip> <time> out.png` でアニメの静止画を確認
+- PBR描画: 金属の反射・法線マップ付きの専用シェーダー(`graphics.pbrShader`で切替、失敗時は自動で通常描画)

@@ -73,3 +73,11 @@
 - TaCZ風アニメ: インスペクト(Gキー)、歩行/走行ボブ、ジャンプ時の揺れ(ADS中は抑制)、ボルト操作/クリップ装填/最後の1発など。
 - モデルの無い銃でもADSできるフォールバック描画あり(`ClientGunState.renderFallback`)。
 - 未検証: ゲーム内での見た目・向き・音・カメラのリーン方向(開発環境でゲームを起動できないため)
+
+### リアル描画 (PBR)
+- `tools/gunlib.py` が素材ごとに高さ→法線マップ(+空洞AO)と金属度/粗さマップを生成(`*_n.png`, `*_s.png`)。縁は丸め(ベベル)法線、円筒は頂点ごとの滑らかな法線。
+- 一人称の銃は専用シェーダー `shaders/core/gun_pbr.*`(GGX反射・太陽光・空の映り込み・バニラのライトマップ)で描画。
+  失敗時/Iris・Oculus導入時/`graphics.pbrShader=false` では従来描画に自動で戻る。
+- 検証: `python3 tools/shader_preview.py <gun> <view> <clip> <time> out.png [day|dusk|night|cave]` が本番と同じGLSLをヘッドレスChromiumで描画する。
+- 次の候補: 指の動く手、ガーランド以外の手作りモデル化、手甲/袖のしわ、Blender(bpy)での高ポリ→焼き込み。
+- 注意: テクスチャ合計 約43MB(2048px×3枚×7挺)。再生成のたびにgit履歴が増えるので、頻繁な再生成は避ける。
