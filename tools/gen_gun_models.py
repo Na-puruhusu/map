@@ -104,6 +104,10 @@ def outputs_for(gun_id, mod):
         ASSETS / f"models/item/{gun_id}.json": ("text", json_text(item_model_json(), indent=2)),
         ASSETS / f"textures/gun/{gun_id}.png": ("png", Image.fromarray(atlas)),
         ASSETS / f"textures/gun/{gun_id}.png.mcmeta": ("text", json_text({"texture": {"blur": True}}, indent=2)),
+        ASSETS / f"textures/gun/{gun_id}_n.png": ("png", Image.fromarray(model.pbr[0])),
+        ASSETS / f"textures/gun/{gun_id}_n.png.mcmeta": ("text", json_text({"texture": {"blur": True}}, indent=2)),
+        ASSETS / f"textures/gun/{gun_id}_s.png": ("png", Image.fromarray(model.pbr[1])),
+        ASSETS / f"textures/gun/{gun_id}_s.png.mcmeta": ("text", json_text({"texture": {"blur": True}}, indent=2)),
     }
     return files, model_json, anim, atlas, texels
 

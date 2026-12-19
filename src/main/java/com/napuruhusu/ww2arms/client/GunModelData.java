@@ -24,7 +24,10 @@ public final class GunModelData {
         public final boolean emissive;
         public final boolean hidden; // scale 0 unless an animation sets the scale channel
         public final boolean arm; // this bone or an ancestor is an "arm_*" bone
-        /** Each quad: 4 vertices of (x, y, z, u, v) in pixels, then the normal (nx, ny, nz). */
+        /**
+         * Each quad: 4 vertices of (x, y, z, u, v) in pixels, the face normal (3), then optionally
+         * 4 smooth vertex normals (12) and the tangent (3) with its handedness (1): 23 or 39 floats.
+         */
         public final float[][] quads;
 
         Bone(String name, int parent, float[] pivot, boolean emissive, boolean hidden, boolean arm,
@@ -103,7 +106,7 @@ public final class GunModelData {
             float[][] quads = new float[qa.size()][];
             for (int i = 0; i < quads.length; i++) {
                 quads[i] = floats(qa.get(i).getAsJsonArray());
-                if (quads[i].length != 23) {
+                if (quads[i].length != 23 && quads[i].length != 39) {
                     throw new IllegalStateException("bad quad in bone " + name);
                 }
             }

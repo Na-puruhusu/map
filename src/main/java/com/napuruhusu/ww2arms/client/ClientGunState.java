@@ -371,7 +371,7 @@ public final class ClientGunState {
                 (float) Math.toRadians(v.rot[0] + swayPitch + bobPitch)));
         float s = v.scale * 0.001F;
         ps.scale(s, s, s);
-        GunRenderer.render(ps, buffers, light, model, pose, true);
+        GunRenderer.render(ps, buffers, light, model, pose, true, GunPbr.active());
         ps.popPose();
     }
 

@@ -45,7 +45,7 @@ def mat4(rot=None, trans=(0, 0, 0), scale=(1, 1, 1)):
 class Rect:
     """A rectangle of texture that one or more quads are mapped onto."""
 
-    def __init__(self, w_mm, h_mm, material, grain=None, tint=1.0, seed=0, decal=None):
+    def __init__(self, w_mm, h_mm, material, grain=None, tint=1.0, seed=0, decal=None, bevel="all"):
         self.w_mm = max(float(w_mm), 0.5)
         self.h_mm = max(float(h_mm), 0.5)
         self.material = material
@@ -53,13 +53,15 @@ class Rect:
         self.tint = tint
         self.seed = seed
         self.decal = decal
+        self.bevel = bevel  # 'all' | 'ends' (top/bottom rows only) | 'none'
         self.px = (0, 0)
         self.pw = 1
         self.ph = 1
 
 
 class Quad:
-    def __init__(self, verts, uvn, normal, rect):
+    def __init__(self, verts, uvn, normal, rect, vn=None):
+        self.vn = None if vn is None else np.array([norm(n) for n in vn], dtype=float)  # smooth normals
         self.verts = np.array(verts, dtype=float)  # 4x3
         self.uvn = np.array(uvn, dtype=float)  # 4x2 in 0..1 of the rect
         self.normal = norm(normal)
@@ -89,9 +91,9 @@ class Model:
         self.bones[name] = b
         return b
 
-    def new_rect(self, w, h, material, grain=None, tint=1.0, decal=None):
+    def new_rect(self, w, h, material, grain=None, tint=1.0, decal=None, bevel="all"):
         self._seed += 1
-        r = Rect(w, h, material, grain, tint, self._seed, decal)
+        r = Rect(w, h, material, grain, tint, self._seed, decal, bevel)
         self.rects.append(r)
         return r
 
@@ -183,7 +185,12 @@ def add_tube(model, bone, p0, p1, r0, r1, n, material, caps=(True, True), grain=
     ravg = (r0 + r1) / 2
     slant = math.hypot(length, r0 - r1)
     side_rect = model.new_rect(2 * math.pi * ravg, slant, material,
-                               "v" if grain is not None else None, tint)
+                               "v" if grain is not None else None, tint, bevel="ends")
+    slope = (r1 - r0) / max(length, 1e-6)
+
+    def radial(k):
+        ang = 2 * math.pi * k / n + phase
+        return norm(math.cos(ang) * e1 + math.sin(ang) * e2 - slope * a)
     for i in range(n):
         j = (i + 1) % n
         v = np.array([ring1[i], ring1[j], ring0[j], ring0[i]])
@@ -193,7 +200,8 @@ def add_tube(model, bone, p0, p1, r0, r1, n, material, caps=(True, True), grain=
         if nrm @ mid < 0:
             nrm = -nrm
         uvn = [(i / n, 0), ((i + 1) / n, 0), ((i + 1) / n, 1), (i / n, 1)]
-        bone.quads.append(Quad(v, uvn, nrm, side_rect))
+        bone.quads.append(Quad(v, uvn, nrm, side_rect,
+                               vn=[radial(i), radial(j), radial(j), radial(i)]))
     for end, (p, r, rg, sign) in enumerate([(p0, r0, ring0, -1), (p1, r1, ring1, 1)]):
         if not caps[end] or r <= 0.01:
             continue
@@ -327,7 +335,7 @@ def _edge_dist(h, w):
 
 
 def _paint(rect, T, rng):
-    """Return (rgb float HxWx3 in 0..255, alpha HxW in 0..1)."""
+    """Return (rgb float HxWx3 in 0..255, alpha HxW in 0..1, height mm, metal 0..1, rough 0..1)."""
     w, h = rect.pw, rect.ph
     xx, yy = _grid(h, w)
     alpha = np.ones((h, w), dtype=np.float32)
@@ -345,6 +353,9 @@ def _paint(rect, T, rng):
 
     mask = _decal_mask(rect, T)
     edge_wear = None
+    hgt = np.zeros((h, w), dtype=np.float32)
+    metal = np.zeros((h, w), dtype=np.float32)
+    rough = np.full((h, w), 0.7, dtype=np.float32)
 
     if mat == "wood":
         base = np.array([100, 64, 38], dtype=np.float32)
@@ -370,12 +381,16 @@ def _paint(rect, T, rng):
                 d = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2) / r
                 rgb *= (1 - 0.35 * np.clip(1 - d, 0, 1))[..., None]
             edge_wear = (0.10, 1.2, np.array([150, 104, 66], dtype=np.float32))
+            hgt = 0.10 * late - 0.10 * pores + 0.04 * (streak - 0.5)
+            rough = 0.48 + 0.18 * pores + 0.10 * (1 - late) * 0.5
         else:  # end grain: growth rings
             cx, cy = w / 2 + rng.random() * w * 0.4, h / 2 + rng.random() * h * 0.4
             d = np.sqrt((xx - cx) ** 2 + (yy - cy) ** 2) / max(mm, 0.01)
             wob = _noise(rng, h, w, 6 * mm, 6 * mm)
             shade = 0.78 + 0.26 * np.sin(d * 1.15 + 3 * wob) + 0.06 * (fine() - 0.5)
             rgb = base[None, None, :] * shade[..., None] * 0.92
+            hgt = 0.12 * np.sin(d * 1.15 + 3 * wob) + 0.06 * (fine() - 0.5)
+            rough = np.full((h, w), 0.62, dtype=np.float32)
     elif mat in ("steel", "steel_worn"):
         worn = mat == "steel_worn"
         base = np.array([40, 44, 52], dtype=np.float32)
@@ -387,9 +402,14 @@ def _paint(rect, T, rng):
         rgb = base[None, None, :] * shade[..., None]
         rgb[..., 2] *= 1.0 + 0.10 * (low - 0.5)                          # blue/brown bluing drift
         rgb[..., 0] *= 1.0 + 0.12 * (mid - 0.5)
+        hgt = 0.07 * (grain - 0.5) + 0.07 * (lines - 0.5) + 0.04 * (mid - 0.5)
+        metal = np.full((h, w), 0.92, dtype=np.float32)
+        rough = 0.36 + 0.16 * (low - 0.5) + 0.10 * (mid - 0.5) + 0.06 * (grain - 0.5)
         if worn:
             patch = _noise(rng, h, w, 3.0 * mm, 3.0 * mm)
             m = np.clip((patch - 0.78) * 5.0, 0, 1) * (grain > 0.35) * 0.55
+            metal = metal + (1.0 - metal) * m
+            rough = rough * (1 - m) + 0.26 * m + 0.12
             rgb = rgb * (1 - m[..., None] * 0.6) + np.array([88, 90, 95], dtype=np.float32) * (
                 0.8 + 0.4 * grain[..., None]) * (m[..., None] * 0.6)
             for _ in range(int(w * h / (mm * mm) / 900)):              # fine scratches
@@ -400,6 +420,8 @@ def _paint(rect, T, rng):
                     px, py = int(x0 + math.cos(ang) * ln * s), int(y0 + math.sin(ang) * ln * s)
                     if 0 <= px < w and 0 <= py < h:
                         rgb[py, px] = rgb[py, px] * 0.5 + np.array([96, 98, 102], dtype=np.float32) * 0.5
+                        hgt[py, px] -= 0.12
+                        rough[py, px] = 0.3
         edge_wear = (0.55 if worn else 0.32, 0.8, np.array([118, 120, 124], dtype=np.float32))
         if mask is not None:
             rgb = rgb + 46.0 * mask[..., None]
@@ -409,6 +431,9 @@ def _paint(rect, T, rng):
         shade = 0.84 + 0.30 * brushed + 0.14 * (_noise(rng, h, w, 7 * mm, 7 * mm) - 0.5) + 0.04 * (fine() - 0.5)
         rgb = base[None, None, :] * shade[..., None]
         edge_wear = (0.25, 0.6, np.array([196, 198, 202], dtype=np.float32))
+        hgt = 0.05 * (brushed - 0.5)
+        metal = np.full((h, w), 1.0, dtype=np.float32)
+        rough = 0.20 + 0.12 * brushed
         if mask is not None:
             rgb = rgb * (1 - 0.45 * mask[..., None])
     elif mat == "brass":
@@ -417,31 +442,46 @@ def _paint(rect, T, rng):
         tarn = np.clip((_noise(rng, h, w, 2 * mm, 2 * mm) - 0.72) * 5, 0, 1)
         rgb = base[None, None, :] * shade[..., None]
         rgb = rgb * (1 - 0.35 * tarn[..., None])
+        hgt = 0.04 * (fine() - 0.5)
+        metal = np.full((h, w), 1.0, dtype=np.float32) - 0.35 * tarn
+        rough = 0.30 + 0.30 * tarn
         edge_wear = (0.2, 0.5, np.array([230, 196, 110], dtype=np.float32))
     elif mat == "copper":
         base = np.array([168, 96, 58], dtype=np.float32)
         shade = 0.82 + 0.30 * _noise(rng, h, w, 3 * mm, 3 * mm) + 0.06 * (fine() - 0.5)
         rgb = base[None, None, :] * shade[..., None]
+        hgt = 0.04 * (fine() - 0.5)
+        metal = np.full((h, w), 1.0, dtype=np.float32)
+        rough = np.full((h, w), 0.34, dtype=np.float32)
     elif mat == "black":
         base = np.array([22, 23, 26], dtype=np.float32)
         shade = 0.9 + 0.25 * _noise(rng, h, w, 2, 2) + 0.08 * (fine() - 0.5)
         rgb = base[None, None, :] * shade[..., None]
+        hgt = 0.05 * (fine() - 0.5)
+        metal = np.full((h, w), 0.25, dtype=np.float32)
+        rough = np.full((h, w), 0.62, dtype=np.float32)
     elif mat == "sleeve":  # field-grey wool twill
         base = np.array([88, 94, 86], dtype=np.float32)
         twill = (((xx + yy) % 3) < 1.5).astype(np.float32)
         fibre = fine()
         shade = 0.84 + 0.12 * twill + 0.16 * (_noise(rng, h, w, 6 * mm, 6 * mm) - 0.5) + 0.10 * (fibre - 0.5)
         rgb = base[None, None, :] * shade[..., None]
+        hgt = 0.22 * twill + 0.10 * (fibre - 0.5)
+        rough = np.full((h, w), 0.95, dtype=np.float32)
     elif mat == "cuff":
         base = np.array([66, 70, 64], dtype=np.float32)
         shade = 0.9 + 0.2 * _noise(rng, h, w, 2, 2) + 0.10 * (fine() - 0.5)
         rgb = base[None, None, :] * shade[..., None]
+        hgt = 0.12 * (fine() - 0.5)
+        rough = np.full((h, w), 0.9, dtype=np.float32)
     elif mat == "glove":
         base = np.array([62, 44, 32], dtype=np.float32)
         crease = aniso(10, 1.2) if rect.grain else _noise(rng, h, w, 2, 2)
         shade = 0.78 + 0.40 * crease + 0.18 * (_noise(rng, h, w, 4 * mm, 4 * mm) - 0.5) + 0.08 * (fine() - 0.5)
         rgb = base[None, None, :] * shade[..., None]
         edge_wear = (0.12, 0.9, np.array([96, 70, 50], dtype=np.float32))
+        hgt = -0.30 * (1 - crease) + 0.05 * (fine() - 0.5)
+        rough = 0.55 + 0.15 * crease
     elif mat == "flash":
         cx, cy = (w - 1) / 2, (h - 1) / 2
         dx, dy = (xx - cx) / max(w / 2, 1), (yy - cy) / max(h / 2, 1)
@@ -458,12 +498,24 @@ def _paint(rect, T, rng):
 
     if mask is not None and mat in ("wood", "glove", "brass"):
         rgb = rgb * (1 - 0.55 * mask[..., None])               # branded / stamped into the surface
+    if mask is not None:
+        hgt = hgt - 0.30 * mask                               # engraved / stamped depth
     if edge_wear is not None:
         strength, width_mm, colour = edge_wear
         k = np.exp(-ed / width_mm) * strength * (0.45 + 0.55 * _noise(rng, h, w, 1.5 * mm, 1.5 * mm))
         rgb = rgb * (1 - k[..., None]) + colour[None, None, :] * k[..., None]
     rgb = rgb * rect.tint
-    return np.clip(rgb, 0, 255), alpha
+    # rounded edges: height falls off towards the rect border
+    if rect.bevel != "none" and mat != "flash":
+        if rect.bevel == "ends":
+            yy_, _ = _grid(h, w)[1], None
+            dist = np.minimum(yy_, h - 1 - yy_) / max(mm, 0.01)
+        else:
+            dist = ed
+        bw = 0.9
+        ramp = np.clip(1.0 - dist / bw, 0.0, 1.0)
+        hgt = hgt - 0.5 * bw * ramp ** 2
+    return np.clip(rgb, 0, 255), alpha, hgt, np.clip(metal, 0, 1), np.clip(rough, 0.05, 1)
 
 
 def build_atlas(model, size=2048, texel_options=(1.8, 1.6, 1.4, 1.2, 1.0, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4)):
@@ -492,16 +544,63 @@ def build_atlas(model, size=2048, texel_options=(1.8, 1.6, 1.4, 1.2, 1.0, 0.9, 0
     atlas = np.zeros((size, size, 4), dtype=np.uint8)
     atlas[..., :3] = 90
     atlas[..., 3] = 255
+    nrm_atlas = np.zeros((size, size, 4), dtype=np.uint8)
+    nrm_atlas[...] = (128, 128, 255, 255)
+    spec_atlas = np.zeros((size, size, 4), dtype=np.uint8)
+    spec_atlas[...] = (0, 200, 0, 255)
     for r in model.rects:
         rng = np.random.default_rng(r.seed * 7919)
-        rgb, alpha = _paint(r, T, rng)
+        rgb, alpha, hgt, metal, rough = _paint(r, T, rng)
         x, y = r.px
-        tile = np.dstack([np.clip(rgb, 0, 255), alpha * 255]).astype(np.uint8)
-        atlas[y - 1:y + r.ph + 1, x - 1:x + r.pw + 1] = np.pad(tile, ((1, 1), (1, 1), (0, 0)), mode="edge")
+
+        def put(dst, tile):
+            dst[y - 1:y + r.ph + 1, x - 1:x + r.pw + 1] = np.pad(
+                tile, ((1, 1), (1, 1), (0, 0)), mode="edge")
+
+        put(atlas, np.dstack([np.clip(rgb, 0, 255), alpha * 255]).astype(np.uint8))
+        # tangent-space normal (x along +u, y along +v) from the height field, plus cavity AO
+        gy, gx = np.gradient(np.pad(hgt, 1, mode="edge"))
+        gy, gx = gy[1:-1, 1:-1], gx[1:-1, 1:-1]
+        gx, gy = gx * T, gy * T                      # height is in mm, pixels are 1/T mm
+        inv = 1.0 / np.sqrt(gx * gx + gy * gy + 1.0)
+        nx, ny, nz = -gx * inv, -gy * inv, inv
+        blur = hgt.copy()
+        for _ in range(3):
+            p = np.pad(blur, 1, mode="edge")
+            blur = (p[:-2, 1:-1] + p[2:, 1:-1] + p[1:-1, :-2] + p[1:-1, 2:] + p[1:-1, 1:-1]) / 5.0
+        cavity = np.clip((blur - hgt) * 6.0, 0.0, 1.0)
+        ao = 1.0 - 0.30 * cavity
+        def q(a, step):  # quantise: keeps the PNGs small (noise-like data does not compress)
+            return np.round(np.clip(a, 0, 255) / step) * step
+
+        put(nrm_atlas, np.dstack([q(nx * 127.5 + 127.5, 6), q(ny * 127.5 + 127.5, 6),
+                                  q(nz * 127.5 + 127.5, 6), q(ao * 255, 16)]).clip(0, 255).astype(np.uint8))
+        put(spec_atlas, np.dstack([q(metal * 255, 16), q(rough * 255, 8), np.zeros_like(metal),
+                                   np.full_like(metal, 255)]).clip(0, 255).astype(np.uint8))
+    model.pbr = (nrm_atlas, spec_atlas)
     return atlas, T
 
 
 # ----------------------------------------------------------------------- export
+def _tangent(q):
+    """(tx, ty, tz, w): direction of increasing u, and handedness so that B = w * cross(N, T)
+    points along increasing v."""
+    r = q.rect
+    uv = q.uvn * np.array([r.pw, r.ph], dtype=float)
+    e1, e2 = q.verts[1] - q.verts[0], q.verts[3] - q.verts[0]
+    du1, dv1 = uv[1] - uv[0]
+    du2, dv2 = uv[3] - uv[0]
+    det = du1 * dv2 - du2 * dv1
+    if abs(det) < 1e-9:
+        t = norm(e1)
+        return (*t, 1.0)
+    t = (e1 * dv2 - e2 * dv1) / det
+    b = (e2 * du1 - e1 * du2) / det
+    t = norm(t)
+    w = 1.0 if np.cross(q.normal, t) @ b >= 0 else -1.0
+    return (*t, w)
+
+
 def export_model(model, tex_size):
     """JSON-serialisable dict read by the Java renderer."""
     bones = []
@@ -517,6 +616,10 @@ def export_model(model, tex_size):
                          round(float(u), 3), round(float(vv), 3)]
             flat += [round(float(q.normal[0]), 3), round(float(q.normal[1]), 3),
                      round(float(q.normal[2]), 3)]
+            vn = q.vn if q.vn is not None else np.tile(q.normal, (4, 1))
+            for nv in vn:
+                flat += [round(float(c), 3) for c in nv]
+            flat += [round(float(c), 3) for c in _tangent(q)]
             quads.append(flat)
         bones.append({"name": b.name, "parent": b.parent,
                       "pivot": [round(float(c), 2) for c in b.pivot],

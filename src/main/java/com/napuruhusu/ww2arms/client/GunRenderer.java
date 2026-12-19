@@ -21,6 +21,12 @@ public final class GunRenderer {
 
     public static void render(PoseStack poseStack, MultiBufferSource buffers, int light,
                               GunModelData model, GunPose pose, boolean withArms) {
+        render(poseStack, buffers, light, model, pose, withArms, false);
+    }
+
+    /** {@code pbr}: draw with the PBR shader (first person only); the tangent goes in the vertex colour. */
+    public static void render(PoseStack poseStack, MultiBufferSource buffers, int light,
+                              GunModelData model, GunPose pose, boolean withArms, boolean pbr) {
         int n = model.bones.size();
         Matrix4f[] mats = new Matrix4f[n];
         boolean[] visible = new boolean[n];
@@ -43,11 +49,14 @@ public final class GunRenderer {
             mats[i] = m;
         }
 
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(model.texture));
+        VertexConsumer vc = buffers.getBuffer(pbr ? GunPbr.type(model.texture)
+                : RenderType.entityCutoutNoCull(model.texture));
         Matrix4f base = poseStack.last().pose();
         Matrix3f baseNormal = poseStack.last().normal();
         Vector3f p = new Vector3f();
         Vector3f nrm = new Vector3f();
+        Vector3f vnrm = new Vector3f();
+        Vector3f tan = new Vector3f();
         float invW = 1F / model.texWidth;
         float invH = 1F / model.texHeight;
 
@@ -61,15 +70,32 @@ public final class GunRenderer {
             int boneLight = b.emissive ? LightTexture.FULL_BRIGHT : light;
             for (float[] q : b.quads) {
                 normalMat.transform(q[20], q[21], q[22], nrm);
+                boolean smooth = q.length >= 39;
+                int cr = 255;
+                int cg = 255;
+                int cb = 255;
+                int ca = 255;
+                if (pbr && smooth) {
+                    normalMat.transform(q[35], q[36], q[37], tan).normalize();
+                    cr = Math.round((tan.x * 0.5F + 0.5F) * 255F);
+                    cg = Math.round((tan.y * 0.5F + 0.5F) * 255F);
+                    cb = Math.round((tan.z * 0.5F + 0.5F) * 255F);
+                    ca = q[38] > 0F ? 255 : 0;
+                }
                 for (int v = 0; v < 4; v++) {
                     int o = v * 5;
                     full.transformPosition(q[o], q[o + 1], q[o + 2], p);
+                    Vector3f vn = nrm;
+                    if (smooth) {
+                        normalMat.transform(q[23 + v * 3], q[24 + v * 3], q[25 + v * 3], vnrm).normalize();
+                        vn = vnrm;
+                    }
                     vc.vertex(p.x, p.y, p.z)
-                            .color(255, 255, 255, 255)
+                            .color(cr, cg, cb, ca)
                             .uv(q[o + 3] * invW, q[o + 4] * invH)
                             .overlayCoords(OverlayTexture.NO_OVERLAY)
                             .uv2(boneLight)
-                            .normal(nrm.x, nrm.y, nrm.z)
+                            .normal(vn.x, vn.y, vn.z)
                             .endVertex();
                 }
             }

@@ -1,0 +1,61 @@
+<!doctype html><html><body style="margin:0;background:#000"><canvas id="c"></canvas>
+<script>
+function dec(b64, T){ const s=atob(b64); const u=new Uint8Array(s.length); for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i); return new T(u.buffer); }
+function loadImg(b64){ return new Promise((res,rej)=>{ const i=new Image(); i.onload=()=>res(i); i.onerror=()=>rej(new Error('img')); i.src='data:image/png;base64,'+b64; }); }
+window.run = async function(d){
+  try {
+    const c=document.getElementById('c'); c.width=d.w; c.height=d.h;
+    const gl=c.getContext('webgl2',{antialias:true,preserveDrawingBuffer:true});
+    if(!gl) throw new Error('no webgl2');
+    function sh(type,src){ const s=gl.createShader(type); gl.shaderSource(s,src); gl.compileShader(s);
+      if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error((type==gl.VERTEX_SHADER?'VSH':'FSH')+': '+gl.getShaderInfoLog(s)); return s; }
+    const prog=gl.createProgram(); gl.attachShader(prog,sh(gl.VERTEX_SHADER,d.vsh)); gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,d.fsh));
+    ['Position','Color','UV0','UV1','UV2','Normal'].forEach((n,i)=>gl.bindAttribLocation(prog,i,n));
+    gl.linkProgram(prog); if(!gl.getProgramParameter(prog,gl.LINK_STATUS)) throw new Error('LINK: '+gl.getProgramInfoLog(prog));
+    gl.useProgram(prog);
+    function buf(loc,arr,size,type,integer,norm){ const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,arr,gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(loc); if(integer) gl.vertexAttribIPointer(loc,size,type,0,0); else gl.vertexAttribPointer(loc,size,type,!!norm,0,0); }
+    const vao=gl.createVertexArray(); gl.bindVertexArray(vao);
+    buf(0,dec(d.pos,Float32Array),3,gl.FLOAT,false,false);
+    buf(1,dec(d.col,Uint8Array),4,gl.UNSIGNED_BYTE,false,true);
+    buf(2,dec(d.uv,Float32Array),2,gl.FLOAT,false,false);
+    buf(4,dec(d.lit,Int32Array),2,gl.INT,true,false);
+    buf(5,dec(d.nrm,Float32Array),3,gl.FLOAT,false,false);
+    gl.vertexAttribI4i(3,0,0,0,0);
+    function tex(unit,img){ const t=gl.createTexture(); gl.activeTexture(gl.TEXTURE0+unit); gl.bindTexture(gl.TEXTURE_2D,t);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE); }
+    tex(0,await loadImg(d.albedo)); tex(2,await loadImg(d.normal)); tex(3,await loadImg(d.spec));
+    // vanilla-like lightmap: x = block light, y = sky light
+    const lm=new Uint8Array(16*16*4);
+    for(let y=0;y<16;y++)for(let x=0;x<16;x++){ const s=Math.pow(y/15,1.6), b=Math.pow(x/15,1.6);
+      const r=Math.min(1,s*0.98+b*1.0), g=Math.min(1,s*1.0+b*0.78), bl=Math.min(1,s*1.0+b*0.45); const o=(y*16+x)*4;
+      lm[o]=Math.round(255*(0.04+0.96*r)); lm[o+1]=Math.round(255*(0.04+0.96*g)); lm[o+2]=Math.round(255*(0.04+0.96*bl)); lm[o+3]=255; }
+    const lt=gl.createTexture(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D,lt);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,16,16,0,gl.RGBA,gl.UNSIGNED_BYTE,lm);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    // sampler list order in the JSON: Sampler0, Sampler2, Sampler3, Sampler4 -> units 0,1,2,3
+    gl.uniform1i(gl.getUniformLocation(prog,'Sampler0'),0); gl.uniform1i(gl.getUniformLocation(prog,'Sampler2'),1);
+    gl.uniform1i(gl.getUniformLocation(prog,'Sampler3'),2); gl.uniform1i(gl.getUniformLocation(prog,'Sampler4'),3);
+    // texture units: albedo on 0, lightmap on 1, normal on 2, spec on 3 (rebind to match)
+    gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, null);
+    const norm=await loadImg(d.normal), spec=await loadImg(d.spec);
+    tex(2,norm); tex(3,spec);
+    const f=1/Math.tan(d.fov*Math.PI/360), asp=d.w/d.h, n=50, fa=5000;
+    const proj=new Float32Array([f/asp,0,0,0, 0,f,0,0, 0,0,(fa+n)/(n-fa),-1, 0,0,2*fa*n/(n-fa),0]);
+    const id=new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
+    gl.uniformMatrix4fv(gl.getUniformLocation(prog,'ProjMat'),false,proj);
+    gl.uniformMatrix4fv(gl.getUniformLocation(prog,'ModelViewMat'),false,id);
+    gl.uniform3fv(gl.getUniformLocation(prog,'SunDir'),d.sun); gl.uniform3fv(gl.getUniformLocation(prog,'SunColor'),d.sun_col);
+    gl.uniform3fv(gl.getUniformLocation(prog,'UpView'),[0,1,0]); gl.uniform3fv(gl.getUniformLocation(prog,'SkyZenith'),d.zenith);
+    gl.uniform3fv(gl.getUniformLocation(prog,'SkyHorizon'),d.horizon);
+    gl.viewport(0,0,d.w,d.h); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+    const hz=d.horizon, zn=d.zenith; gl.clearColor((hz[0]+zn[0])/2,(hz[1]+zn[1])/2,(hz[2]+zn[2])/2,1);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.drawArrays(gl.TRIANGLES,0,d.count);
+    window.result=c.toDataURL('image/png'); window.done=true;
+  } catch(e){ console.log('ERROR '+e.message); window.result=null; window.done=true; }
+};
+</script></body></html>

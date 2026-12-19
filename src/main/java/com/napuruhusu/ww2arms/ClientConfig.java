@@ -29,6 +29,9 @@ public final class ClientConfig {
     public static final ForgeConfigSpec.BooleanValue SLOW_WHILE_AIMING;
     public static final ForgeConfigSpec.BooleanValue SUPPRESSION_VIGNETTE;
 
+    // graphics
+    public static final ForgeConfigSpec.BooleanValue PBR_SHADER;
+
     // audio
     public static final ForgeConfigSpec.BooleanValue BALLISTIC_AUDIO;
     public static final ForgeConfigSpec.BooleanValue ROOM_REVERB;
@@ -69,6 +72,12 @@ public final class ClientConfig {
                 .define("slowWhileAiming", true);
         SUPPRESSION_VIGNETTE = b.comment("Darken the screen edges when bullets pass close by.")
                 .define("suppressionVignette", true);
+        b.pop();
+
+        b.comment("Graphics").push("graphics");
+        PBR_SHADER = b.comment("Realistic metal/wood shading (reflections, normal maps) for the first-person gun. "
+                        + "Turn off if the gun looks wrong or on very weak GPUs. Automatically off with Iris/Oculus.")
+                .define("pbrShader", true);
         b.pop();
 
         b.comment("Audio").push("audio");
